@@ -1,0 +1,267 @@
+/**
+ * Overdub integration — AI band layers from Stable Audio 3 (backend: shahrukh0khan/overdub).
+ *
+ * Flow: a recorded loop slot ("your part") is sent to the Overdub backend with the
+ * session tempo/metre; generated instrument layers come back as WAVs and are placed
+ * into free loop slots, so they play, mix, and export (DAWproject) like any loop.
+ * The dev server proxies /api and /files to the backend (.proxyrc.json).
+ */
+import { dispatch } from 'iblokz-state';
+import { context, samples } from './audio';
+import {
+  assignLoopSample,
+  getLoopSlot,
+  getLoopsTrack,
+  loopBufferKey,
+  patchLoopSlot,
+  slotClear,
+  slotHasContent,
+  LOOPS_SLOT_COUNT,
+} from '../state/loops';
+import { loopPlaybackDuration, slotSourceBpm } from '../util/loop-tempo';
+import { beatsPerBar } from '../util/transport-clock';
+
+const API = '';
+let state$Ref = null;
+const getState = () => state$Ref?.getValue();
+
+export const initialBand = () => ({
+  busy: false,
+  status: 'Record a loop, then add instruments or ask the bandleader.',
+  key: null,
+  chords: [],
+  sourceSlot: null,
+  online: null,
+  chat: [],
+});
+
+const patchBand = (patch) =>
+  dispatch((s) => ({ ...s, ui: { ...s.ui, band: { ...initialBand(), ...s.ui?.band, ...patch } } }));
+
+const band = () => ({ ...initialBand(), ...getState()?.ui?.band });
+
+// ---------- audio helpers ----------
+
+/** Mix every layer (record + overdubs) of a slot into one buffer. */
+const renderSlot = async (slot) => {
+  const buffers = (slot.bufferKeys ?? []).map((k) => samples.get(k)).filter(Boolean);
+  if (!buffers.length) throw new Error('that slot has no audio');
+  const length = Math.max(...buffers.map((b) => b.length));
+  const ctx = new OfflineAudioContext(2, length, buffers[0].sampleRate);
+  buffers.forEach((b) => {
+    const src = ctx.createBufferSource();
+    src.buffer = b;
+    src.connect(ctx.destination);
+    src.start(0);
+  });
+  return ctx.startRendering();
+};
+
+const encodeWav = (buffer) => {
+  const ch = Math.min(2, buffer.numberOfChannels);
+  const n = buffer.length;
+  const view = new DataView(new ArrayBuffer(44 + n * ch * 2));
+  const str = (o, s) => [...s].forEach((c, i) => view.setUint8(o + i, c.charCodeAt(0)));
+  str(0, 'RIFF');
+  view.setUint32(4, 36 + n * ch * 2, true);
+  str(8, 'WAVEfmt ');
+  view.setUint32(16, 16, true);
+  view.setUint16(20, 1, true);
+  view.setUint16(22, ch, true);
+  view.setUint32(24, buffer.sampleRate, true);
+  view.setUint32(28, buffer.sampleRate * ch * 2, true);
+  view.setUint16(32, ch * 2, true);
+  view.setUint16(34, 16, true);
+  str(36, 'data');
+  view.setUint32(40, n * ch * 2, true);
+  const data = Array.from({ length: ch }, (_, c) => buffer.getChannelData(c));
+  let o = 44;
+  for (let i = 0; i < n; i++) {
+    for (let c = 0; c < ch; c++) {
+      const v = Math.max(-1, Math.min(1, data[c][i]));
+      view.setInt16(o, v < 0 ? v * 0x8000 : v * 0x7fff, true);
+      o += 2;
+    }
+  }
+  return new Blob([view], { type: 'audio/wav' });
+};
+
+// ---------- API ----------
+
+const call = async (path, opts = {}) => {
+  const res = await fetch(API + path, opts);
+  const body = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(body.detail || body.error || `backend ${res.status}`);
+  return body;
+};
+const post = (path, body) =>
+  call(path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+
+const dbToVolume = (db) => Math.max(0, Math.min(1, 0.85 * 10 ** ((db ?? 0) / 20)));
+
+const findSlotFor = (s, layerId) => {
+  for (let i = 0; i < LOOPS_SLOT_COUNT; i++) if (getLoopSlot(s, i)?.overdubId === layerId) return i;
+  return null;
+};
+
+const freeSlot = (s) => {
+  for (let i = 0; i < LOOPS_SLOT_COUNT; i++) {
+    const slot = getLoopSlot(s, i);
+    if (!slotHasContent(slot) && slot?.process === 'empty') return i;
+  }
+  return null;
+};
+
+/** Bring the loop slots in line with the backend session: new / changed / removed layers, levels. */
+const syncLayers = async (st) => {
+  patchBand({ key: st.key, chords: st.chords ?? [], bars: st.bars });
+  const ai = (st.layers ?? []).filter((l) => l.source === 'ai');
+  const ids = new Set(ai.map((l) => l.id));
+
+  // removed on the backend → clear their slots
+  const s0 = getState();
+  for (let i = 0; i < LOOPS_SLOT_COUNT; i++) {
+    const id = getLoopSlot(s0, i)?.overdubId;
+    if (id && !ids.has(id)) dispatch(slotClear(i));
+  }
+
+  for (const layer of ai) {
+    const s = getState();
+    let idx = findSlotFor(s, layer.id);
+    const slot = idx != null ? getLoopSlot(s, idx) : null;
+    if (!slot || slot.overdubVersion !== layer.version) {
+      if (idx == null) idx = freeSlot(s);
+      if (idx == null) {
+        patchBand({ status: `No free loop slot for ${layer.name} — clear one and try again.` });
+        continue;
+      }
+      const res = await fetch(`${API}/files/${layer.id}.wav?v=${layer.version}`);
+      const buffer = await context.decodeAudioData(await res.arrayBuffer());
+      const target = idx;
+      dispatch((cur) => {
+        const key = loopBufferKey(target, 0);
+        samples.set(key, buffer);
+        const next = assignLoopSample(target, {
+          bufferKey: key,
+          sourceBpm: st.bpm,
+          duration: loopPlaybackDuration(buffer.duration, st.bpm, cur.transport),
+          kit: 'overdub',
+          sample: `${layer.name} · ${layer.tier}${layer.version > 1 ? ` v${layer.version}` : ''}`,
+        })(cur);
+        return patchLoopSlot(next, target, { overdubId: layer.id, overdubVersion: layer.version });
+      });
+    }
+    // levels from the bandleader / backend
+    dispatch((cur) => {
+      const i = findSlotFor(cur, layer.id);
+      if (i == null) return cur;
+      const sl = getLoopSlot(cur, i);
+      const params = { ...sl.params, volume: dbToVolume(layer.gain_db), muted: !!layer.muted };
+      if (params.volume === sl.params?.volume && params.muted === sl.params?.muted) return cur;
+      return patchLoopSlot(cur, i, { params });
+    });
+  }
+};
+
+const run = async (label, fn) => {
+  if (band().busy) return;
+  const t0 = performance.now();
+  patchBand({ busy: true, status: `${label}… (the loops keep playing)` });
+  try {
+    const st = await fn();
+    if (st) await syncLayers(st);
+    patchBand({ busy: false, status: `Done in ${((performance.now() - t0) / 1000).toFixed(1)}s` });
+    return st;
+  } catch (err) {
+    console.warn('overdub:', err);
+    patchBand({ busy: false, status: `⚠ ${err.message}` });
+    return null;
+  }
+};
+
+/** Pick the loop to play along with: the selected recorded slot, else the first recorded one. */
+const sourceSlotIndex = (s) => {
+  const sel = s.ui?.loops?.selectedSlot;
+  const ok = (i) => slotHasContent(getLoopSlot(s, i)) && !getLoopSlot(s, i).overdubId;
+  if (sel != null && ok(sel)) return sel;
+  for (let i = 0; i < LOOPS_SLOT_COUNT; i++) if (ok(i)) return i;
+  return null;
+};
+
+const sendSource = async () => {
+  const s = getState();
+  const idx = sourceSlotIndex(s);
+  if (idx == null) throw new Error('record a loop in a slot first');
+  const slot = getLoopSlot(s, idx);
+  const b = band();
+  if (b.sourceSlot === idx && b.sentKey === slot.bufferKeys.join('|') + slot.layers) return null;
+  const audio = await renderSlot(slot);
+  const form = new FormData();
+  form.append('file', encodeWav(audio), 'you.wav');
+  form.append('bpm', String(slotSourceBpm(slot)));
+  form.append('beats_per_bar', String(beatsPerBar(s.transport)));
+  const st = await call('/api/input', { method: 'POST', body: form });
+  patchBand({ sourceSlot: idx, sentKey: slot.bufferKeys.join('|') + slot.layers });
+  return st;
+};
+
+// ---------- actions (called from the band panel) ----------
+
+export const addInstrument = (instrument, description, tier = 'small') =>
+  run(`adding ${instrument}`, async () => {
+    const sent = await sendSource();
+    if (sent) await syncLayers(sent);
+    return post('/api/layers', { instrument, description: description || null, tier });
+  });
+
+export const askBandleader = (message) => {
+  patchBand({ chat: [...band().chat, { role: 'user', text: message }] });
+  return run('the bandleader is thinking', async () => {
+    const sent = await sendSource();
+    if (sent) await syncLayers(sent);
+    const res = await post('/api/chat', { message });
+    patchBand({ chat: [...band().chat, { role: 'bot', text: res.reply, acts: res.actions ?? [] }] });
+    return call('/api/session');
+  });
+};
+
+const layerIdForSlot = (slotIndex) => getLoopSlot(getState(), slotIndex)?.overdubId;
+
+export const regenerateSlot = (slotIndex, tier = 'small') => {
+  const id = layerIdForSlot(slotIndex);
+  if (id) run('regenerating', () => post(`/api/layers/${id}/regenerate`, { tier }));
+};
+
+export const varySlot = (slotIndex) => {
+  const id = layerIdForSlot(slotIndex);
+  if (id) run('making a variation', () => post(`/api/layers/${id}/regenerate`, { variation: 0.3, tier: 'small' }));
+};
+
+export const punchSlot = (slotIndex, bar) => {
+  const id = layerIdForSlot(slotIndex);
+  if (id) run(`redoing bar ${bar}`, () => post(`/api/layers/${id}/punch`, { bar_from: bar, tier: 'small' }));
+};
+
+export const removeSlotLayer = (slotIndex) => {
+  const id = layerIdForSlot(slotIndex);
+  if (id) run('removing', () => call(`/api/layers/${id}`, { method: 'DELETE' }));
+};
+
+export const isOverdubSlot = (slot) => !!slot?.overdubId;
+
+// ---------- service lifecycle ----------
+
+let onStop = () => {};
+export const stop = () => onStop();
+
+export const start = ({ state$ }) => {
+  state$Ref = state$;
+  call('/api/session')
+    .then((st) => patchBand({ online: true, presets: st.presets ?? [], tiers: st.tiers }))
+    .catch(() => patchBand({ online: false, status: 'Overdub backend not reachable on :8000' }));
+  onStop = () => {
+    state$Ref = null;
+  };
+};
+
+export default { start, stop, getLoopsTrack };

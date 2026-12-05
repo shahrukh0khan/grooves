@@ -1,0 +1,48 @@
+// Overdub band panel (AI layers from Stable Audio 3), inside main.loops-main.
+
+.loops-main .band-panel {
+  margin: 1.5em auto 0;
+  max-width: 46em;
+  display: flex;
+  flex-direction: column;
+  gap: 0.6em;
+  padding: 0.8em 1em;
+  border: 1px solid var(--app-btn-secondary-border);
+  border-radius: 0.6em;
+  font-size: 0.8em;
+
+  button { @include btn-toggle; font-size: 0.85em; padding: 0.3em 0.7em; }
+  input, select {
+    background: var(--app-input-bg);
+    color: var(--app-text);
+    border: 1px solid var(--app-btn-secondary-border);
+    border-radius: 0.4em;
+    padding: 0.35em 0.5em;
+    font: inherit;
+    min-width: 0;
+  }
+
+  .band-head { display: flex; align-items: baseline; gap: 0.8em;
+    h2 { margin: 0; font-size: 1.2em; } }
+  .band-sub, .band-label, .band-hint { color: var(--app-text-muted); }
+  .band-dot { margin-left: auto; width: 0.6em; height: 0.6em; border-radius: 50%; background: var(--app-text-muted);
+    &.on { background: #4cc9a6; } &.off { background: #ff4d5e; } }
+  .band-status { color: var(--app-text-muted); min-height: 1.3em; }
+  &.busy .band-status::before { content: ''; display: inline-block; width: 0.7em; height: 0.7em; margin-right: 0.5em;
+    border-radius: 50%; border: 2px solid var(--app-btn-primary-bg); border-right-color: transparent;
+    animation: band-spin 0.8s linear infinite; }
+  .band-chords { display: flex; gap: 0.5em; align-items: baseline; font-family: 'Fira Code', monospace; }
+  .band-chord { padding: 0.1em 0.6em; border-radius: 0.3em; background: var(--app-input-bg); }
+  .band-quick, .band-slot-tools { display: flex; flex-wrap: wrap; gap: 0.4em; align-items: center; }
+  .band-slot-name { font-weight: 600; margin-right: 0.4em; }
+  .band-bar { min-width: 2.2em; }
+  .band-add { display: grid; grid-template-columns: 1fr 1.6fr auto auto; gap: 0.4em; }
+  .band-chat { display: flex; flex-direction: column; gap: 0.4em; border-top: 1px solid var(--app-btn-secondary-border); padding-top: 0.6em; }
+  .band-log { display: flex; flex-direction: column; gap: 0.4em; max-height: 16em; overflow-y: auto; }
+  .band-msg { padding: 0.45em 0.7em; border-radius: 0.5em; max-width: 92%; background: var(--app-input-bg);
+    &.user { align-self: flex-end; background: color-mix(in srgb, var(--app-btn-primary-bg) 25%, var(--app-input-bg)); } }
+  .band-acts { margin-top: 0.3em; font: 0.85em 'Fira Code', monospace; color: var(--app-text-muted); white-space: pre-wrap; }
+  .band-chatform { display: flex; gap: 0.4em; input { flex: 1; } }
+}
+
+@keyframes band-spin { to { transform: rotate(360deg); } }

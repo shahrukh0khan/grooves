@@ -23,7 +23,7 @@ import {
 } from '../../../state/loops';
 import dropdown, { caret } from '../../components/dropdown';
 
-const SLOT_COUNT = 4;
+import { LOOPS_SLOT_COUNT as SLOT_COUNT } from '../../../state/loops';
 let slotClickTimer = null;
 
 const clearSlotClickTimer = () => {
@@ -165,7 +165,7 @@ const inputLabel = (devices, inputId) => {
   return match?.label || 'Input';
 };
 
-export default (state) => {
+export default (state, extra = null) => {
   const loopsTrack = getLoopsTrack(state);
   const loopsPlaying = !!loopsTrack?.transport?.playing;
   const anySlotActive = anyLoopSlotActive(state);
@@ -282,5 +282,6 @@ export default (state) => {
       '.loop-slots',
       Array.from({ length: SLOT_COUNT }, (_, i) => slotStrip(state, i)),
     ),
+    ...(extra ? [extra] : []),
   ]);
 };

@@ -4,7 +4,7 @@ import { DEFAULT_LOOP_SOURCE_BPM, loopPlaybackDuration } from '../util/loop-temp
 import { emptySlotRecordSchedule, slotPlaySchedule } from '../util/loop-record-schedule';
 import { nextSlotCycleTime } from '../util/transport-clock';
 export const LOOPS_TRACK_ID = 'trk-loops';
-export const LOOPS_SLOT_COUNT = 4;
+export const LOOPS_SLOT_COUNT = 8;
 
 const defaultPanels = () => ({ library: false, settings: false });
 

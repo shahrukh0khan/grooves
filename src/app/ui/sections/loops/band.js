@@ -1,0 +1,101 @@
+import { div, h2, button, form, input, select, option, span, i } from 'iblokz-snabbdom-helpers';
+import {
+  addInstrument,
+  askBandleader,
+  initialBand,
+  isOverdubSlot,
+  punchSlot,
+  regenerateSlot,
+  removeSlotLayer,
+  varySlot,
+} from '../../../services/overdub';
+import { getLoopSlot } from '../../../state/loops';
+
+const QUICK = ['drums', 'bass', 'keys', 'pad', 'guitar', 'strings', 'lead'];
+const ASK = ['+ next instrument', 'build a band', 'polish one (large)'];
+const ASK_TEXT = {
+  '+ next instrument': 'Add the next instrument that would help this most.',
+  'build a band': 'Build a small band around my part: drums, bass and one more.',
+  'polish one (large)': 'Polish the most important layer with the large model.',
+};
+
+const onAdd = (ev) => {
+  ev.preventDefault();
+  const f = ev.target.elements;
+  const instrument = f.instrument.value.trim();
+  if (!instrument) return;
+  addInstrument(instrument, f.sound.value.trim(), f.tier.value);
+  f.sound.value = '';
+};
+
+const onChat = (ev) => {
+  ev.preventDefault();
+  const el = ev.target.elements.msg;
+  const text = el.value.trim();
+  if (!text) return;
+  el.value = '';
+  askBandleader(text);
+};
+
+const slotTools = (state, b) => {
+  const idx = state.ui?.loops?.selectedSlot;
+  const slot = idx != null ? getLoopSlot(state, idx) : null;
+  if (!isOverdubSlot(slot)) {
+    return div('.band-hint', 'Select an AI slot to regenerate, polish or redo single bars.');
+  }
+  const bars = b.bars || 4;
+  return div('.band-slot-tools', [
+    span('.band-slot-name', slot.sample),
+    button({ props: { type: 'button', title: 'New take (small, ~1s)', disabled: b.busy }, on: { click: () => regenerateSlot(idx, 'small') } }, [i('.fa.fa-refresh'), ' take']),
+    button({ props: { type: 'button', title: 'Variation of this take', disabled: b.busy }, on: { click: () => varySlot(idx) } }, '~ vary'),
+    button({ props: { type: 'button', title: 'Polish with Stable Audio 3 Large (API, $0.08)', disabled: b.busy }, on: { click: () => regenerateSlot(idx, 'large') } }, [i('.fa.fa-star'), ' polish']),
+    span('.band-label', 'redo bar'),
+    ...Array.from({ length: bars }, (_, n) =>
+      button('.band-bar', { props: { type: 'button', title: `Redo only bar ${n + 1}`, disabled: b.busy }, on: { click: () => punchSlot(idx, n + 1) } }, String(n + 1)),
+    ),
+    button({ props: { type: 'button', title: 'Remove this layer', disabled: b.busy }, on: { click: () => removeSlotLayer(idx) } }, [i('.fa.fa-trash')]),
+  ]);
+};
+
+export default (state) => {
+  const b = { ...initialBand(), ...state.ui?.band };
+  return div('.band-panel', { class: { busy: b.busy } }, [
+    div('.band-head', [
+      h2('Band'),
+      span('.band-sub', 'Stable Audio 3 · plays along with your loop'),
+      span('.band-dot', { class: { on: b.online === true, off: b.online === false } }),
+    ]),
+    div('.band-status', b.status),
+    div('.band-chords', b.chords.length
+      ? [span('.band-label', b.key || ''), ...b.chords.map((c) => span('.band-chord', c))]
+      : [span('.band-label', 'chords appear after the first layer')]),
+    div('.band-quick', QUICK.map((name) =>
+      button({ props: { type: 'button', disabled: b.busy || b.online === false }, on: { click: () => addInstrument(name) } }, `+ ${name}`),
+    )),
+    form('.band-add', { on: { submit: onAdd } }, [
+      input({ props: { name: 'instrument', placeholder: 'instrument (e.g. cello)', autocomplete: 'off' } }),
+      input({ props: { name: 'sound', placeholder: 'sound (optional), e.g. warm, plucked', autocomplete: 'off' } }),
+      select({ props: { name: 'tier' } }, [
+        option({ props: { value: 'small' } }, 'small · live, free'),
+        option({ props: { value: 'large' } }, 'large · polish ($)'),
+      ]),
+      button({ props: { type: 'submit', disabled: b.busy || b.online === false } }, 'Add'),
+    ]),
+    slotTools(state, b),
+    div('.band-chat', [
+      div('.band-log', b.chat.slice(-8).map((m) =>
+        div(`.band-msg.${m.role}`, [
+          m.text,
+          ...(m.acts?.length ? [div('.band-acts', m.acts.join('\n'))] : []),
+        ]),
+      )),
+      div('.band-quick', ASK.map((q) =>
+        button({ props: { type: 'button', disabled: b.busy || b.online === false }, on: { click: () => askBandleader(ASK_TEXT[q]) } }, q),
+      )),
+      form('.band-chatform', { on: { submit: onChat } }, [
+        input({ props: { name: 'msg', placeholder: 'talk to the bandleader… "make the bass funkier"', autocomplete: 'off' } }),
+        button({ props: { type: 'submit', disabled: b.busy || b.online === false } }, 'Send'),
+      ]),
+    ]),
+  ]);
+};
