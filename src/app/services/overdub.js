@@ -230,11 +230,27 @@ const run = async (label, fn) => {
   }
 };
 
-/** Pick the loop to play along with: the selected recorded slot, else the first recorded one. */
+/** Which of the musician's slots was recorded (or overdubbed) most recently. */
+let latestSlot = null;
+let slotSigs = null; // slot index -> signature of its recorded audio
+const slotSig = (slot) => slot.bufferKeys.join('|') + '#' + slot.layers;
+
+const trackLatest = (s) => {
+  const sigs = new Map();
+  for (let i = 0; i < LOOPS_SLOT_COUNT; i++) {
+    const slot = getLoopSlot(s, i);
+    if (slotHasContent(slot) && !isOurs(slot)) sigs.set(i, slotSig(slot));
+  }
+  if (slotSigs) {
+    for (const [i, sig] of sigs) if (slotSigs.get(i) !== sig) latestSlot = i; // new or changed take
+  }
+  slotSigs = sigs;
+};
+
+/** Pick the loop to play along with: the latest recorded slot, else the first recorded one. */
 const sourceSlotIndex = (s) => {
-  const sel = s.ui?.loops?.selectedSlot;
   const ok = (i) => slotHasContent(getLoopSlot(s, i)) && !isOurs(getLoopSlot(s, i));
-  if (sel != null && ok(sel)) return sel;
+  if (latestSlot != null && ok(latestSlot)) return latestSlot;
   for (let i = 0; i < LOOPS_SLOT_COUNT; i++) if (ok(i)) return i;
   return null;
 };
@@ -323,10 +339,14 @@ export const stop = () => onStop();
 
 export const start = ({ state$ }) => {
   state$Ref = state$;
+  const sub = state$.subscribe((st) => { try { trackLatest(st); } catch { /* slot shape not ready */ } });
   call('/api/session')
     .then((st) => patchBand({ online: true, presets: st.presets ?? [], tiers: st.tiers }))
     .catch(() => patchBand({ online: false, status: 'Overdub backend not reachable on :8000' }));
   onStop = () => {
+    sub.unsubscribe();
+    latestSlot = null;
+    slotSigs = null;
     state$Ref = null;
   };
 };
