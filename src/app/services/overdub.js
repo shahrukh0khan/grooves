@@ -16,12 +16,17 @@ import {
   patchLoopSlot,
   slotClear,
   slotHasContent,
+  slotTogglePlayRec,
   LOOPS_SLOT_COUNT,
 } from '../state/loops';
 import { loopPlaybackDuration, slotSourceBpm } from '../util/loop-tempo';
 import { beatsPerBar } from '../util/transport-clock';
 
 const API = '';
+/** Layers we've placed in a slot at least once — if one later vanishes from the slots, the user cleared it. */
+const placed = new Set();
+const clearSlot = (i) => (st) =>
+  patchLoopSlot(slotClear(i)(st), i, { overdubId: null, overdubVersion: null, kit: null, sample: null });
 let state$Ref = null;
 const getState = () => state$Ref?.getValue();
 
@@ -91,7 +96,11 @@ const encodeWav = (buffer) => {
 const call = async (path, opts = {}) => {
   const res = await fetch(API + path, opts);
   const body = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(body.detail || body.error || `backend ${res.status}`);
+  if (!res.ok) {
+    const d = body.detail ?? body.error;
+    const msg = Array.isArray(d) ? d.map((e) => `${(e.loc ?? []).slice(-1)[0] ?? ''} ${e.msg}`).join('; ') : d;
+    throw new Error(msg || `backend ${res.status}`);
+  }
   return body;
 };
 const post = (path, body) =>
@@ -100,7 +109,10 @@ const post = (path, body) =>
 const dbToVolume = (db) => Math.max(0, Math.min(1, 0.85 * 10 ** ((db ?? 0) / 20)));
 
 const findSlotFor = (s, layerId) => {
-  for (let i = 0; i < LOOPS_SLOT_COUNT; i++) if (getLoopSlot(s, i)?.overdubId === layerId) return i;
+  for (let i = 0; i < LOOPS_SLOT_COUNT; i++) {
+    const slot = getLoopSlot(s, i);
+    if (slot?.overdubId === layerId && slotHasContent(slot)) return i;
+  }
   return null;
 };
 
@@ -121,14 +133,20 @@ const syncLayers = async (st) => {
   // removed on the backend → clear their slots
   const s0 = getState();
   for (let i = 0; i < LOOPS_SLOT_COUNT; i++) {
-    const id = getLoopSlot(s0, i)?.overdubId;
-    if (id && !ids.has(id)) dispatch(slotClear(i));
+    const sl = getLoopSlot(s0, i);
+    if (sl?.overdubId && slotHasContent(sl) && !ids.has(sl.overdubId)) dispatch(clearSlot(i));
   }
 
   for (const layer of ai) {
     const s = getState();
     let idx = findSlotFor(s, layer.id);
     const slot = idx != null ? getLoopSlot(s, idx) : null;
+    if (idx == null && placed.has(layer.id)) {
+      // cleared in Grooves (stop double-click) → remove it from the band too
+      placed.delete(layer.id);
+      await call(`/api/layers/${layer.id}`, { method: 'DELETE' }).catch(() => {});
+      continue;
+    }
     if (!slot || slot.overdubVersion !== layer.version) {
       if (idx == null) idx = freeSlot(s);
       if (idx == null) {
@@ -148,7 +166,13 @@ const syncLayers = async (st) => {
           kit: 'overdub',
           sample: `${layer.name} · ${layer.tier}${layer.version > 1 ? ` v${layer.version}` : ''}`,
         })(cur);
-        return patchLoopSlot(next, target, { overdubId: layer.id, overdubVersion: layer.version });
+        placed.add(layer.id);
+        let out = patchLoopSlot(next, target, { overdubId: layer.id, overdubVersion: layer.version });
+        // join in on the beat if the loops are running (empty slots assign as idle)
+        if (getLoopsTrack(out)?.transport?.playing && getLoopSlot(out, target)?.process === 'idle') {
+          out = slotTogglePlayRec(target)(out);
+        }
+        return out;
       });
     }
     // levels from the bandleader / backend
@@ -194,7 +218,11 @@ const sendSource = async () => {
   if (idx == null) throw new Error('record a loop in a slot first');
   const slot = getLoopSlot(s, idx);
   const b = band();
-  if (b.sourceSlot === idx && b.sentKey === slot.bufferKeys.join('|') + slot.layers) return null;
+  if (b.sourceSlot === idx && b.sentKey === slot.bufferKeys.join('|') + slot.layers) {
+    // skip re-sending only if the backend still has it (it may have restarted)
+    const cur = await call('/api/session');
+    if ((cur.layers ?? []).some((l) => l.source === 'you')) return null;
+  }
   const audio = await renderSlot(slot);
   const form = new FormData();
   form.append('file', encodeWav(audio), 'you.wav');
@@ -211,7 +239,7 @@ export const addInstrument = (instrument, description, tier = 'small') =>
   run(`adding ${instrument}`, async () => {
     const sent = await sendSource();
     if (sent) await syncLayers(sent);
-    return post('/api/layers', { instrument, description: description || null, tier });
+    return post('/api/layers', { instrument, description: description || '', tier });
   });
 
 export const askBandleader = (message) => {
