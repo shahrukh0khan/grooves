@@ -7,6 +7,7 @@ import {
   punchSlot,
   regenerateSlot,
   removeSlotLayer,
+  setGenre,
   toggleAuto,
   varySlot,
 } from '../../../services/overdub';
@@ -103,18 +104,35 @@ export default (state) => {
     ]),
     div('.band-status', b.status),
     div('.band-autorow', [
+      select(
+        '.band-genre',
+        {
+          props: { title: 'Genre for new layers (picks matching sounds)', disabled: b.online === false },
+          on: { change: (ev) => setGenre(ev.target.value) },
+        },
+        [
+          option({ props: { value: '', selected: !b.style } }, 'no genre'),
+          ...b.genres.map((g) => option({ props: { value: g, selected: b.style === g } }, g)),
+          // a custom style typed elsewhere (e.g. by the bandleader) still shows
+          ...(b.style && !b.genres.includes(b.style)
+            ? [option({ props: { value: b.style, selected: true } }, b.style)]
+            : []),
+        ],
+      ),
       button(
         '.band-auto',
         {
-          class: { on: b.auto },
+          class: { on: b.auto, waiting: b.auto && b.autoWaiting },
           props: {
             type: 'button',
             disabled: b.online === false,
-            title: 'Add instruments one by one, letting the loop play 2 times between each',
+            title:
+              'Add instruments one by one, letting the loop play 2 times between each. ' +
+              'Turn it on before recording and it starts when your loop is in.',
           },
           on: { click: toggleAuto },
         },
-        b.auto ? '■ stop auto' : '▶ auto band',
+        !b.auto ? '▶ auto band' : b.autoWaiting ? '● auto armed · waiting for a loop' : '■ stop auto',
       ),
       ...(b.autoLog.length ? [div('.band-autolog', b.autoLog.map((l) => div(l)))] : []),
     ]),

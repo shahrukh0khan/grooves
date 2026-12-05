@@ -51,7 +51,10 @@ export const initialBand = () => ({
   online: null,
   chat: [],
   auto: false,
+  autoWaiting: false, // armed: starts as soon as a slot gets a recording
   autoLog: [],
+  genres: [],
+  style: '',
 });
 
 const patchBand = (patch) =>
@@ -146,7 +149,7 @@ const freeSlot = (s) => {
 
 /** Bring the loop slots in line with the backend session: new / changed / removed layers, levels. */
 const syncLayers = async (st) => {
-  patchBand({ key: st.key, chords: st.chords ?? [], bars: st.bars });
+  patchBand({ key: st.key, chords: st.chords ?? [], bars: st.bars, style: st.style ?? '' });
   const ai = (st.layers ?? []).filter((l) => l.source === 'ai');
   const ids = new Set(ai.map((l) => l.id));
 
@@ -243,10 +246,20 @@ const trackLatest = (s) => {
     const slot = getLoopSlot(s, i);
     if (slotHasContent(slot) && !isOurs(slot)) sigs.set(i, slotSig(slot));
   }
+  let newTake = false;
   if (slotSigs) {
-    for (const [i, sig] of sigs) if (slotSigs.get(i) !== sig) latestSlot = i; // new or changed take
+    for (const [i, sig] of sigs) {
+      if (slotSigs.get(i) !== sig) {
+        latestSlot = i; // new or changed take
+        newTake = true;
+      }
+    }
   }
   slotSigs = sigs;
+  const b = s.ui?.band;
+  if (newTake && b?.auto && b?.autoWaiting && !autoTimer) {
+    autoTimer = setTimeout(autoStep, 0); // armed auto: a loop just arrived, start building
+  }
 };
 
 /** Pick the loop to play along with: the latest recorded slot, else the first recorded one. */
@@ -334,6 +347,14 @@ export const removeSlotLayer = (slotIndex) => {
 
 export const isOverdubSlot = isOurs;
 
+/** Genre for new layers: picks the genre's preset sounds and adds "Genre: …" to prompts. */
+export const setGenre = (style) => {
+  patchBand({ style });
+  post('/api/session', { style })
+    .then((st) => patchBand({ style: st.style ?? '', status: style ? `Genre: ${style}. New layers use it.` : 'No genre.' }))
+    .catch((err) => patchBand({ status: `⚠ ${err.message}` }));
+};
+
 // ---------- auto band ----------
 // Adds an instrument, lets the loop play AUTO_LOOPS times, adds the next... until the user
 // stops it or the band is full. Manual adds in between count: the picker sees every layer.
@@ -345,12 +366,19 @@ let autoTimer = null;
 const stopAuto = (status) => {
   clearTimeout(autoTimer);
   autoTimer = null;
-  patchBand({ auto: false, ...(status ? { status } : {}) });
+  patchBand({ auto: false, autoWaiting: false, ...(status ? { status } : {}) });
 };
+
+const AUTO_ARMED = 'Auto armed: record a loop (or load one) and the band starts building.';
 
 const autoStep = async () => {
   autoTimer = null;
   if (!band().auto) return;
+  if (sourceSlotIndex(getState()) == null) {
+    patchBand({ autoWaiting: true, status: AUTO_ARMED }); // no loop (yet, or cleared): wait for one
+    return;
+  }
+  if (band().autoWaiting) patchBand({ autoWaiting: false });
   if (band().busy) {
     autoTimer = setTimeout(autoStep, 1000); // a manual action is running: try again shortly
     return;
@@ -372,8 +400,8 @@ const autoStep = async () => {
 
 export const toggleAuto = () => {
   if (band().auto) return stopAuto('Auto off.');
-  patchBand({ auto: true, autoLog: [] });
-  autoStep();
+  patchBand({ auto: true, autoWaiting: false, autoLog: [] });
+  autoStep(); // starts now if a loop exists, otherwise arms and waits
 };
 
 // ---------- service lifecycle ----------
@@ -385,7 +413,15 @@ export const start = ({ state$ }) => {
   state$Ref = state$;
   const sub = state$.subscribe((st) => { try { trackLatest(st); } catch { /* slot shape not ready */ } });
   call('/api/session')
-    .then((st) => patchBand({ online: true, presets: st.presets ?? [], tiers: st.tiers }))
+    .then((st) =>
+      patchBand({
+        online: true,
+        presets: st.presets ?? [],
+        tiers: st.tiers,
+        genres: st.genres ?? [],
+        style: st.style ?? '',
+      }),
+    )
     .catch(() => patchBand({ online: false, status: 'Overdub backend not reachable on :8000' }));
   onStop = () => {
     clearTimeout(autoTimer);
