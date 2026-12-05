@@ -30,7 +30,7 @@ const onAdd = (ev) => {
 
 const onChat = (ev) => {
   ev.preventDefault();
-  const el = ev.target.elements.msg;
+  let el = ev.target.elements.msg;
   const text = el.value.trim();
   if (!text) return;
   el.value = '';
@@ -46,14 +46,49 @@ const slotTools = (state, b) => {
   const bars = b.bars || 4;
   return div('.band-slot-tools', [
     span('.band-slot-name', slot.sample),
-    button({ props: { type: 'button', title: 'New take (small, ~1s)', disabled: b.busy }, on: { click: () => regenerateSlot(idx, 'small') } }, [i('.fa.fa-refresh'), ' take']),
-    button({ props: { type: 'button', title: 'Variation of this take', disabled: b.busy }, on: { click: () => varySlot(idx) } }, '~ vary'),
-    button({ props: { type: 'button', title: 'Polish with Stable Audio 3 Large (API, $0.08)', disabled: b.busy }, on: { click: () => regenerateSlot(idx, 'large') } }, [i('.fa.fa-star'), ' polish']),
+    button(
+      {
+        props: { type: 'button', title: 'New take (small, ~1s)', disabled: b.busy },
+        on: { click: () => regenerateSlot(idx, 'small') },
+      },
+      [i('.fa.fa-refresh'), ' take'],
+    ),
+    button(
+      {
+        props: { type: 'button', title: 'Variation of this take', disabled: b.busy },
+        on: { click: () => varySlot(idx) },
+      },
+      '~ vary',
+    ),
+    button(
+      {
+        props: {
+          type: 'button',
+          title: 'Polish with Stable Audio 3 Large (API, $0.08)',
+          disabled: b.busy,
+        },
+        on: { click: () => regenerateSlot(idx, 'large') },
+      },
+      [i('.fa.fa-star'), ' polish'],
+    ),
     span('.band-label', 'redo bar'),
     ...Array.from({ length: bars }, (_, n) =>
-      button('.band-bar', { props: { type: 'button', title: `Redo only bar ${n + 1}`, disabled: b.busy }, on: { click: () => punchSlot(idx, n + 1) } }, String(n + 1)),
+      button(
+        '.band-bar',
+        {
+          props: { type: 'button', title: `Redo only bar ${n + 1}`, disabled: b.busy },
+          on: { click: () => punchSlot(idx, n + 1) },
+        },
+        String(n + 1),
+      ),
     ),
-    button({ props: { type: 'button', title: 'Remove this layer', disabled: b.busy }, on: { click: () => removeSlotLayer(idx) } }, [i('.fa.fa-trash')]),
+    button(
+      {
+        props: { type: 'button', title: 'Remove this layer', disabled: b.busy },
+        on: { click: () => removeSlotLayer(idx) },
+      },
+      [i('.fa.fa-trash')],
+    ),
   ]);
 };
 
@@ -66,15 +101,35 @@ export default (state) => {
       span('.band-dot', { class: { on: b.online === true, off: b.online === false } }),
     ]),
     div('.band-status', b.status),
-    div('.band-chords', b.chords.length
-      ? [span('.band-label', b.key || ''), ...b.chords.map((c) => span('.band-chord', c))]
-      : [span('.band-label', 'chords appear after the first layer')]),
-    div('.band-quick', QUICK.map((name) =>
-      button({ props: { type: 'button', disabled: b.busy || b.online === false }, on: { click: () => addInstrument(name) } }, `+ ${name}`),
-    )),
+    div(
+      '.band-chords',
+      b.chords.length
+        ? [span('.band-label', b.key || ''), ...b.chords.map((c) => span('.band-chord', c))]
+        : [span('.band-label', 'chords appear after the first layer')],
+    ),
+    div(
+      '.band-quick',
+      QUICK.map((name) =>
+        button(
+          {
+            props: { type: 'button', disabled: b.busy || b.online === false },
+            on: { click: () => addInstrument(name) },
+          },
+          `+ ${name}`,
+        ),
+      ),
+    ),
     form('.band-add', { on: { submit: onAdd } }, [
-      input({ props: { name: 'instrument', placeholder: 'instrument (e.g. cello)', autocomplete: 'off' } }),
-      input({ props: { name: 'sound', placeholder: 'sound (optional), e.g. warm, plucked', autocomplete: 'off' } }),
+      input({
+        props: { name: 'instrument', placeholder: 'instrument (e.g. cello)', autocomplete: 'off' },
+      }),
+      input({
+        props: {
+          name: 'sound',
+          placeholder: 'sound (optional), e.g. warm, plucked',
+          autocomplete: 'off',
+        },
+      }),
       select({ props: { name: 'tier' } }, [
         option({ props: { value: 'small' } }, 'small · live, free'),
         option({ props: { value: 'large' } }, 'large · polish ($)'),
@@ -83,17 +138,37 @@ export default (state) => {
     ]),
     slotTools(state, b),
     div('.band-chat', [
-      div('.band-log', b.chat.slice(-8).map((m) =>
-        div(`.band-msg.${m.role}`, [
-          m.text,
-          ...(m.acts?.length ? [div('.band-acts', m.acts.join('\n'))] : []),
-        ]),
-      )),
-      div('.band-quick', ASK.map((q) =>
-        button({ props: { type: 'button', disabled: b.busy || b.online === false }, on: { click: () => askBandleader(ASK_TEXT[q]) } }, q),
-      )),
+      div(
+        '.band-log',
+        b.chat
+          .slice(-8)
+          .map((m) =>
+            div(`.band-msg.${m.role}`, [
+              m.text,
+              ...(m.acts?.length ? [div('.band-acts', m.acts.join('\n'))] : []),
+            ]),
+          ),
+      ),
+      div(
+        '.band-quick',
+        ASK.map((q) =>
+          button(
+            {
+              props: { type: 'button', disabled: b.busy || b.online === false },
+              on: { click: () => askBandleader(ASK_TEXT[q]) },
+            },
+            q,
+          ),
+        ),
+      ),
       form('.band-chatform', { on: { submit: onChat } }, [
-        input({ props: { name: 'msg', placeholder: 'talk to the bandleader… "make the bass funkier"', autocomplete: 'off' } }),
+        input({
+          props: {
+            name: 'msg',
+            placeholder: 'talk to the bandleader… "make the bass funkier"',
+            autocomplete: 'off',
+          },
+        }),
         button({ props: { type: 'submit', disabled: b.busy || b.online === false } }, 'Send'),
       ]),
     ]),

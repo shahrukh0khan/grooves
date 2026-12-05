@@ -25,8 +25,20 @@ import { beatsPerBar } from '../util/transport-clock';
 const API = '';
 /** Layers we've placed in a slot at least once — if one later vanishes from the slots, the user cleared it. */
 const placed = new Set();
+/** layerId → the AudioBuffer we put in its slot. Grooves' own slotClear keeps extra slot
+ * fields (our overdubId tag), so ownership is "the slot still holds exactly our buffer". */
+const placedBuffers = new Map();
+const isOurs = (slot) =>
+  !!slot?.overdubId &&
+  slotHasContent(slot) &&
+  samples.get(slot.bufferKeys[0]) === placedBuffers.get(slot.overdubId);
 const clearSlot = (i) => (st) =>
-  patchLoopSlot(slotClear(i)(st), i, { overdubId: null, overdubVersion: null, kit: null, sample: null });
+  patchLoopSlot(slotClear(i)(st), i, {
+    overdubId: null,
+    overdubVersion: null,
+    kit: null,
+    sample: null,
+  });
 let state$Ref = null;
 const getState = () => state$Ref?.getValue();
 
@@ -54,7 +66,7 @@ const renderSlot = async (slot) => {
   const length = Math.max(...buffers.map((b) => b.length));
   const ctx = new OfflineAudioContext(2, length, buffers[0].sampleRate);
   buffers.forEach((b) => {
-    const src = ctx.createBufferSource();
+    let src = ctx.createBufferSource();
     src.buffer = b;
     src.connect(ctx.destination);
     src.start(0);
@@ -98,20 +110,26 @@ const call = async (path, opts = {}) => {
   const body = await res.json().catch(() => ({}));
   if (!res.ok) {
     const d = body.detail ?? body.error;
-    const msg = Array.isArray(d) ? d.map((e) => `${(e.loc ?? []).slice(-1)[0] ?? ''} ${e.msg}`).join('; ') : d;
+    const msg = Array.isArray(d)
+      ? d.map((e) => `${(e.loc ?? []).slice(-1)[0] ?? ''} ${e.msg}`).join('; ')
+      : d;
     throw new Error(msg || `backend ${res.status}`);
   }
   return body;
 };
 const post = (path, body) =>
-  call(path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+  call(path, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(body),
+  });
 
 const dbToVolume = (db) => Math.max(0, Math.min(1, 0.85 * 10 ** ((db ?? 0) / 20)));
 
 const findSlotFor = (s, layerId) => {
   for (let i = 0; i < LOOPS_SLOT_COUNT; i++) {
     const slot = getLoopSlot(s, i);
-    if (slot?.overdubId === layerId && slotHasContent(slot)) return i;
+    if (slot?.overdubId === layerId && isOurs(slot)) return i;
   }
   return null;
 };
@@ -134,7 +152,7 @@ const syncLayers = async (st) => {
   const s0 = getState();
   for (let i = 0; i < LOOPS_SLOT_COUNT; i++) {
     const sl = getLoopSlot(s0, i);
-    if (sl?.overdubId && slotHasContent(sl) && !ids.has(sl.overdubId)) dispatch(clearSlot(i));
+    if (isOurs(sl) && !ids.has(sl.overdubId)) dispatch(clearSlot(i));
   }
 
   for (const layer of ai) {
@@ -144,6 +162,7 @@ const syncLayers = async (st) => {
     if (idx == null && placed.has(layer.id)) {
       // cleared in Grooves (stop double-click) → remove it from the band too
       placed.delete(layer.id);
+      placedBuffers.delete(layer.id);
       await call(`/api/layers/${layer.id}`, { method: 'DELETE' }).catch(() => {});
       continue;
     }
@@ -154,6 +173,7 @@ const syncLayers = async (st) => {
         continue;
       }
       const res = await fetch(`${API}/files/${layer.id}.wav?v=${layer.version}`);
+      if (!res.ok) throw new Error(`couldn't download ${layer.name} (${res.status})`);
       const buffer = await context.decodeAudioData(await res.arrayBuffer());
       const target = idx;
       dispatch((cur) => {
@@ -163,13 +183,20 @@ const syncLayers = async (st) => {
           bufferKey: key,
           sourceBpm: st.bpm,
           duration: loopPlaybackDuration(buffer.duration, st.bpm, cur.transport),
-          kit: 'overdub',
+          kit: null, // not a library kit: keeps Grooves' library browser on its own path
           sample: `${layer.name} · ${layer.tier}${layer.version > 1 ? ` v${layer.version}` : ''}`,
         })(cur);
         placed.add(layer.id);
-        let out = patchLoopSlot(next, target, { overdubId: layer.id, overdubVersion: layer.version });
+        placedBuffers.set(layer.id, buffer);
+        let out = patchLoopSlot(next, target, {
+          overdubId: layer.id,
+          overdubVersion: layer.version,
+        });
         // join in on the beat if the loops are running (empty slots assign as idle)
-        if (getLoopsTrack(out)?.transport?.playing && getLoopSlot(out, target)?.process === 'idle') {
+        if (
+          getLoopsTrack(out)?.transport?.playing &&
+          getLoopSlot(out, target)?.process === 'idle'
+        ) {
           out = slotTogglePlayRec(target)(out);
         }
         return out;
@@ -206,7 +233,7 @@ const run = async (label, fn) => {
 /** Pick the loop to play along with: the selected recorded slot, else the first recorded one. */
 const sourceSlotIndex = (s) => {
   const sel = s.ui?.loops?.selectedSlot;
-  const ok = (i) => slotHasContent(getLoopSlot(s, i)) && !getLoopSlot(s, i).overdubId;
+  const ok = (i) => slotHasContent(getLoopSlot(s, i)) && !isOurs(getLoopSlot(s, i));
   if (sel != null && ok(sel)) return sel;
   for (let i = 0; i < LOOPS_SLOT_COUNT; i++) if (ok(i)) return i;
   return null;
@@ -243,17 +270,23 @@ export const addInstrument = (instrument, description, tier = 'small') =>
   });
 
 export const askBandleader = (message) => {
+  if (band().busy) return null;
   patchBand({ chat: [...band().chat, { role: 'user', text: message }] });
   return run('the bandleader is thinking', async () => {
     const sent = await sendSource();
     if (sent) await syncLayers(sent);
     const res = await post('/api/chat', { message });
-    patchBand({ chat: [...band().chat, { role: 'bot', text: res.reply, acts: res.actions ?? [] }] });
+    patchBand({
+      chat: [...band().chat, { role: 'bot', text: res.reply, acts: res.actions ?? [] }],
+    });
     return call('/api/session');
   });
 };
 
-const layerIdForSlot = (slotIndex) => getLoopSlot(getState(), slotIndex)?.overdubId;
+const layerIdForSlot = (slotIndex) => {
+  const slot = getLoopSlot(getState(), slotIndex);
+  return isOurs(slot) ? slot.overdubId : null;
+};
 
 export const regenerateSlot = (slotIndex, tier = 'small') => {
   const id = layerIdForSlot(slotIndex);
@@ -262,12 +295,18 @@ export const regenerateSlot = (slotIndex, tier = 'small') => {
 
 export const varySlot = (slotIndex) => {
   const id = layerIdForSlot(slotIndex);
-  if (id) run('making a variation', () => post(`/api/layers/${id}/regenerate`, { variation: 0.3, tier: 'small' }));
+  if (id)
+    run('making a variation', () =>
+      post(`/api/layers/${id}/regenerate`, { variation: 0.3, tier: 'small' }),
+    );
 };
 
 export const punchSlot = (slotIndex, bar) => {
   const id = layerIdForSlot(slotIndex);
-  if (id) run(`redoing bar ${bar}`, () => post(`/api/layers/${id}/punch`, { bar_from: bar, tier: 'small' }));
+  if (id)
+    run(`redoing bar ${bar}`, () =>
+      post(`/api/layers/${id}/punch`, { bar_from: bar, tier: 'small' }),
+    );
 };
 
 export const removeSlotLayer = (slotIndex) => {
@@ -275,7 +314,7 @@ export const removeSlotLayer = (slotIndex) => {
   if (id) run('removing', () => call(`/api/layers/${id}`, { method: 'DELETE' }));
 };
 
-export const isOverdubSlot = (slot) => !!slot?.overdubId;
+export const isOverdubSlot = isOurs;
 
 // ---------- service lifecycle ----------
 
@@ -292,4 +331,4 @@ export const start = ({ state$ }) => {
   };
 };
 
-export default { start, stop, getLoopsTrack };
+export default { start, stop };
