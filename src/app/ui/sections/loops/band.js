@@ -12,7 +12,7 @@ import {
 } from '../../../services/overdub';
 import { getLoopSlot } from '../../../state/loops';
 
-const QUICK = ['drums', 'bass', 'keys', 'pad', 'guitar', 'strings', 'lead'];
+const QUICK = ['drums', 'bass', 'keys', 'pad', 'guitar', 'strings'];
 const ASK = ['+ next instrument', 'build a band', 'polish one (large)'];
 const ASK_TEXT = {
   '+ next instrument': 'Add the next instrument that would help this most.',
