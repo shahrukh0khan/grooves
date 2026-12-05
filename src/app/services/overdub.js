@@ -50,6 +50,8 @@ export const initialBand = () => ({
   sourceSlot: null,
   online: null,
   chat: [],
+  auto: false,
+  autoLog: [],
 });
 
 const patchBand = (patch) =>
@@ -332,6 +334,48 @@ export const removeSlotLayer = (slotIndex) => {
 
 export const isOverdubSlot = isOurs;
 
+// ---------- auto band ----------
+// Adds an instrument, lets the loop play AUTO_LOOPS times, adds the next... until the user
+// stops it or the band is full. Manual adds in between count: the picker sees every layer.
+
+const AUTO_LOOPS = 2;
+const AUTO_MAX_LAYERS = 5;
+let autoTimer = null;
+
+const stopAuto = (status) => {
+  clearTimeout(autoTimer);
+  autoTimer = null;
+  patchBand({ auto: false, ...(status ? { status } : {}) });
+};
+
+const autoStep = async () => {
+  autoTimer = null;
+  if (!band().auto) return;
+  if (band().busy) {
+    autoTimer = setTimeout(autoStep, 1000); // a manual action is running: try again shortly
+    return;
+  }
+  let pick = null;
+  const st = await run('auto: picking the next instrument', async () => {
+    const sent = await sendSource();
+    if (sent) await syncLayers(sent);
+    pick = await post('/api/auto/next', { max_layers: AUTO_MAX_LAYERS });
+    return pick.session;
+  });
+  if (!band().auto) return; // stopped while generating
+  if (!st || !pick) return stopAuto(); // run() already shows the error
+  if (pick.done) return stopAuto(`Auto: band complete (${pick.reason}). Remove a layer and press auto to continue.`);
+  const line = `${pick.added}: ${pick.reason}`;
+  patchBand({ status: `Auto added ${line}`, autoLog: [...band().autoLog, line].slice(-5) });
+  autoTimer = setTimeout(autoStep, AUTO_LOOPS * (st.loop_seconds || 4) * 1000);
+};
+
+export const toggleAuto = () => {
+  if (band().auto) return stopAuto('Auto off.');
+  patchBand({ auto: true, autoLog: [] });
+  autoStep();
+};
+
 // ---------- service lifecycle ----------
 
 let onStop = () => {};
@@ -344,6 +388,8 @@ export const start = ({ state$ }) => {
     .then((st) => patchBand({ online: true, presets: st.presets ?? [], tiers: st.tiers }))
     .catch(() => patchBand({ online: false, status: 'Overdub backend not reachable on :8000' }));
   onStop = () => {
+    clearTimeout(autoTimer);
+    autoTimer = null;
     sub.unsubscribe();
     latestSlot = null;
     slotSigs = null;

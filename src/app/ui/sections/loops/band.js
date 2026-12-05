@@ -7,6 +7,7 @@ import {
   punchSlot,
   regenerateSlot,
   removeSlotLayer,
+  toggleAuto,
   varySlot,
 } from '../../../services/overdub';
 import { getLoopSlot } from '../../../state/loops';
@@ -101,6 +102,22 @@ export default (state) => {
       span('.band-dot', { class: { on: b.online === true, off: b.online === false } }),
     ]),
     div('.band-status', b.status),
+    div('.band-autorow', [
+      button(
+        '.band-auto',
+        {
+          class: { on: b.auto },
+          props: {
+            type: 'button',
+            disabled: b.online === false,
+            title: 'Add instruments one by one, letting the loop play 2 times between each',
+          },
+          on: { click: toggleAuto },
+        },
+        b.auto ? '■ stop auto' : '▶ auto band',
+      ),
+      ...(b.autoLog.length ? [div('.band-autolog', b.autoLog.map((l) => div(l)))] : []),
+    ]),
     div(
       '.band-chords',
       b.chords.length
