@@ -55,6 +55,7 @@ export const initialBand = () => ({
   autoLog: [],
   genres: [],
   style: '',
+  keySource: 'auto', // auto = detected from your take, user = chosen, off = no key
 });
 
 const patchBand = (patch) =>
@@ -149,7 +150,13 @@ const freeSlot = (s) => {
 
 /** Bring the loop slots in line with the backend session: new / changed / removed layers, levels. */
 const syncLayers = async (st) => {
-  patchBand({ key: st.key, chords: st.chords ?? [], bars: st.bars, style: st.style ?? '' });
+  patchBand({
+    key: st.key,
+    keySource: st.key_source ?? 'auto',
+    chords: st.chords ?? [],
+    bars: st.bars,
+    style: st.style ?? '',
+  });
   const ai = (st.layers ?? []).filter((l) => l.source === 'ai');
   const ids = new Set(ai.map((l) => l.id));
 
@@ -258,7 +265,7 @@ const trackLatest = (s) => {
   slotSigs = sigs;
   const b = s.ui?.band;
   if (newTake && b?.auto && b?.autoWaiting && !autoTimer) {
-    autoTimer = setTimeout(autoStep, 0); // armed auto: a loop just arrived, start building
+    scheduleAuto(0); // armed auto: a loop just arrived, start building
   }
 };
 
@@ -347,12 +354,31 @@ export const removeSlotLayer = (slotIndex) => {
 
 export const isOverdubSlot = isOurs;
 
+const keyStatus = (st) =>
+  st.key_source === 'auto'
+    ? `Key: auto (${st.key ?? 'nothing detected yet'}).`
+    : st.key
+      ? `Key: ${st.key}. New layers use it.`
+      : 'No key. New layers leave it out.';
+
+/** Key for new layers: "auto" (detect from your take), "" (no key), or e.g. "A minor".
+ * Shown at once; if the backend refuses, the dropdown goes back to what it was. */
+export const setKey = (key) => {
+  const prev = { key: band().key, keySource: band().keySource };
+  const keySource = key === 'auto' ? 'auto' : key ? 'user' : 'off';
+  patchBand({ keySource, key: key === 'auto' ? prev.key : key || null });
+  post('/api/session', { key })
+    .then((st) => patchBand({ key: st.key, keySource: st.key_source, status: keyStatus(st) }))
+    .catch((err) => patchBand({ ...prev, status: `⚠ ${err.message}` }));
+};
+
 /** Genre for new layers: picks the genre's preset sounds and adds "Genre: …" to prompts. */
 export const setGenre = (style) => {
+  const prev = band().style;
   patchBand({ style });
   post('/api/session', { style })
     .then((st) => patchBand({ style: st.style ?? '', status: style ? `Genre: ${style}. New layers use it.` : 'No genre.' }))
-    .catch((err) => patchBand({ status: `⚠ ${err.message}` }));
+    .catch((err) => patchBand({ style: prev, status: `⚠ ${err.message}` }));
 };
 
 // ---------- auto band ----------
@@ -362,8 +388,18 @@ export const setGenre = (style) => {
 const AUTO_LOOPS = 2;
 const AUTO_MAX_LAYERS = 5;
 let autoTimer = null;
+/** Bumped on every start/stop: a step from an earlier run sees a different number and exits,
+ * so stopping and restarting while a layer generates never leaves two timer chains running. */
+let autoRun = 0;
+
+/** The one place a step is scheduled: any pending step is cancelled first. */
+const scheduleAuto = (ms) => {
+  clearTimeout(autoTimer);
+  autoTimer = setTimeout(autoStep, ms);
+};
 
 const stopAuto = (status) => {
+  autoRun += 1;
   clearTimeout(autoTimer);
   autoTimer = null;
   patchBand({ auto: false, autoWaiting: false, ...(status ? { status } : {}) });
@@ -374,13 +410,14 @@ const AUTO_ARMED = 'Auto armed: record a loop (or load one) and the band starts 
 const autoStep = async () => {
   autoTimer = null;
   if (!band().auto) return;
+  const myRun = autoRun;
   if (sourceSlotIndex(getState()) == null) {
     patchBand({ autoWaiting: true, status: AUTO_ARMED }); // no loop (yet, or cleared): wait for one
     return;
   }
   if (band().autoWaiting) patchBand({ autoWaiting: false });
   if (band().busy) {
-    autoTimer = setTimeout(autoStep, 1000); // a manual action is running: try again shortly
+    scheduleAuto(1000); // a manual action is running: try again shortly
     return;
   }
   let pick = null;
@@ -390,16 +427,19 @@ const autoStep = async () => {
     pick = await post('/api/auto/next', { max_layers: AUTO_MAX_LAYERS });
     return pick.session;
   });
-  if (!band().auto) return; // stopped while generating
+  if (myRun !== autoRun || !band().auto) return; // stopped (or restarted) while generating
   if (!st || !pick) return stopAuto(); // run() already shows the error
   if (pick.done) return stopAuto(`Auto: band complete (${pick.reason}). Remove a layer and press auto to continue.`);
   const line = `${pick.added}: ${pick.reason}`;
   patchBand({ status: `Auto added ${line}`, autoLog: [...band().autoLog, line].slice(-5) });
-  autoTimer = setTimeout(autoStep, AUTO_LOOPS * (st.loop_seconds || 4) * 1000);
+  scheduleAuto(AUTO_LOOPS * (st.loop_seconds || 4) * 1000);
 };
 
 export const toggleAuto = () => {
   if (band().auto) return stopAuto('Auto off.');
+  autoRun += 1;
+  clearTimeout(autoTimer);
+  autoTimer = null;
   patchBand({ auto: true, autoWaiting: false, autoLog: [] });
   autoStep(); // starts now if a loop exists, otherwise arms and waits
 };
@@ -420,6 +460,8 @@ export const start = ({ state$ }) => {
         tiers: st.tiers,
         genres: st.genres ?? [],
         style: st.style ?? '',
+        key: st.key,
+        keySource: st.key_source ?? 'auto',
       }),
     )
     .catch(() => patchBand({ online: false, status: 'Overdub backend not reachable on :8000' }));

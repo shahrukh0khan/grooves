@@ -53,3 +53,8 @@
 }
 
 @keyframes band-spin { to { transform: rotate(360deg); } }
+
+// ↻ under each AI loop slot (rendered inside the slot strip, outside .band-panel)
+.loop-slot .band-slot-regen { @include btn-toggle; display: block; margin: 0.35em auto 0; min-width: 2.4em; min-height: 2.2em;
+  font-size: 1em; line-height: 1;
+  &.placeholder { visibility: hidden; } }

@@ -8,10 +8,34 @@ import {
   regenerateSlot,
   removeSlotLayer,
   setGenre,
+  setKey,
   toggleAuto,
   varySlot,
 } from '../../../services/overdub';
 import { getLoopSlot } from '../../../state/loops';
+
+const NOTES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
+const KEYS = NOTES.flatMap((n) => [`${n} major`, `${n} minor`]);
+
+const keySelect = (b) => {
+  const value = b.keySource === 'auto' ? 'auto' : b.keySource === 'off' ? '' : b.key || '';
+  const keys = b.key && !KEYS.includes(b.key) ? [...KEYS, b.key] : KEYS;
+  return select(
+    '.band-key',
+    {
+      props: { title: 'Key for new layers', disabled: b.online === false },
+      on: { change: (ev) => setKey(ev.target.value) },
+    },
+    [
+      option(
+        { props: { value: 'auto', selected: value === 'auto' } },
+        `key: auto${b.keySource === 'auto' && b.key ? ` · ${b.key}` : ''}`,
+      ),
+      option({ props: { value: '', selected: value === '' } }, 'no key'),
+      ...keys.map((k) => option({ props: { value: k, selected: value === k } }, k)),
+    ],
+  );
+};
 
 const QUICK = ['drums', 'bass', 'keys', 'pad', 'guitar', 'strings'];
 const ASK = ['+ next instrument', 'build a band', 'polish one (large)'];
@@ -19,6 +43,31 @@ const ASK_TEXT = {
   '+ next instrument': 'Add the next instrument that would help this most.',
   'build a band': 'Build a small band around my part: drums, bass and one more.',
   'polish one (large)': 'Polish the most important layer with the large model.',
+};
+
+/** One-click new take under each AI slot (empty placeholder under other slots keeps rows even). */
+export const slotRegen = (state, idx) => {
+  const b = { ...initialBand(), ...state.ui?.band };
+  const slot = getLoopSlot(state, idx);
+  if (!isOverdubSlot(slot)) return span('.band-slot-regen.placeholder', { attrs: { 'aria-hidden': 'true' } });
+  return button(
+    '.band-slot-regen',
+    {
+      props: {
+        type: 'button',
+        title: `New take of ${slot.sample} (small, ~1s)`,
+        'aria-label': `Regenerate slot ${idx + 1}`,
+        disabled: b.busy,
+      },
+      on: {
+        click: (ev) => {
+          ev.stopPropagation();
+          regenerateSlot(idx, 'small');
+        },
+      },
+    },
+    '↻',
+  );
 };
 
 const onAdd = (ev) => {
@@ -104,6 +153,7 @@ export default (state) => {
     ]),
     div('.band-status', b.status),
     div('.band-autorow', [
+      keySelect(b),
       select(
         '.band-genre',
         {
