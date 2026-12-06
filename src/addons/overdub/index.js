@@ -33,7 +33,7 @@ const shownInPane = (state) => {
 /** Header button: open Overdub in the side pane's Chat tab (turning it on first), or hide it. */
 const headerButton = (state) => {
   const b = band(state);
-  const open = b.enabled && b.paneOpen && shownInPane(state);
+  const open = b.enabled && ((b.paneOpen && shownInPane(state)) || b.view === 'max');
   const title = open
     ? 'Hide Overdub (the AI band)'
     : b.online === false && !b.enabled

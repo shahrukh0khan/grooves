@@ -256,12 +256,14 @@ export default (state) => {
           ]
         : []),
     ]),
-    div(
-      '.band-chords',
-      b.chords.length
-        ? [span('.band-label', b.key || ''), ...b.chords.map((c) => span('.band-chord', c))]
-        : [span('.band-label', 'chords appear after the first layer')],
-    ),
+    ...(b.chords.length
+      ? [
+          div('.band-chords', [
+            span('.band-label', b.key || ''),
+            ...b.chords.map((c) => span('.band-chord', c)),
+          ]),
+        ]
+      : []),
     slotTools(state, b),
     promptBox(state, b),
     ...missingKeys(b),

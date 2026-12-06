@@ -666,10 +666,21 @@ const showInPane = (patch = {}) => {
   dispatch(setSidePaneTab(SIDE_PANE_CHAT));
 };
 
-/** Header "Band" button: open or close the side pane on Overdub (back from max / pop-out too). */
+/** Phones in portrait: the docked pane would shrink the whole Loops screen, so open maximised. */
+const narrow = () => typeof window !== 'undefined' && window.innerWidth < 600;
+
+/** Open Overdub the way that fits the screen. */
+const openOverdub = (patch = {}) => {
+  showInPane(patch);
+  if (narrow()) patchBand({ view: 'max' });
+};
+
+/** Header button: open or close Overdub (back from max / pop-out too). */
 export const togglePane = (shownNow) => {
   if (band().view === 'popout') return dock();
-  if (band().view === 'max' || !shownNow) return showInPane();
+  if (band().view === 'max')
+    return narrow() ? patchBand({ paneOpen: false, view: 'docked' }) : showInPane();
+  if (!shownNow) return openOverdub();
   patchBand({ paneOpen: false });
 };
 
@@ -704,7 +715,7 @@ export const toggleEnabled = () => {
     stopAuto();
     if (popout.isOpen()) popout.close();
   }
-  if (on) showInPane({ enabled: true });
+  if (on) openOverdub({ enabled: true });
   else patchBand({ enabled: false, view: 'docked', paneOpen: false });
   if (on && !band().online) connect(); // backend may have come up since
 };
