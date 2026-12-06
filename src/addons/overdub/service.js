@@ -352,6 +352,19 @@ export const regenerateSlot = (slotIndex, tier = 'small') => {
   if (id) run('regenerating', () => post(`/api/layers/${id}/regenerate`, { tier }));
 };
 
+/** Polish = the large model re-renders this layer's own take. At 0.4 it kept the notes
+ * (0.99) and only changed the sound in the 6 Dec test; a fresh large take would write a
+ * new part. It doesn't fix wrong notes: tweak or ↻ first, polish last. */
+export const POLISH_STRENGTH = 0.4;
+
+export const polishSlot = (slotIndex) => {
+  const id = layerIdForSlot(slotIndex);
+  if (id)
+    run('polishing on the large model', () =>
+      post(`/api/layers/${id}/regenerate`, { tier: 'large', variation: POLISH_STRENGTH }),
+    );
+};
+
 /** Keep ↔ change range for slot tweaks. Listening tests (6 Dec): <= 0.45 barely changes,
  * 0.5-0.55 keeps the notes and changes the playing, 0.6+ is often a new part. */
 export const TWEAK_MIN = 0.45;
@@ -425,7 +438,12 @@ export const setGenre = (style) => {
   const prev = band().style;
   patchBand({ style });
   post('/api/session', { style })
-    .then((st) => patchBand({ style: st.style ?? '', status: style ? `Genre: ${style}. New layers use it.` : 'No genre.' }))
+    .then((st) =>
+      patchBand({
+        style: st.style ?? '',
+        status: style ? `Genre: ${style}. New layers use it.` : 'No genre.',
+      }),
+    )
     .catch((err) => patchBand({ style: prev, status: `⚠ ${err.message}` }));
 };
 
@@ -477,7 +495,10 @@ const autoStep = async () => {
   });
   if (myRun !== autoRun || !band().auto) return; // stopped (or restarted) while generating
   if (!st || !pick) return stopAuto(); // run() already shows the error
-  if (pick.done) return stopAuto(`Auto: band complete (${pick.reason}). Remove a layer and press auto to continue.`);
+  if (pick.done)
+    return stopAuto(
+      `Auto: band complete (${pick.reason}). Remove a layer and press auto to continue.`,
+    );
   const line = `${pick.added}: ${pick.reason}`;
   patchBand({ status: `Auto added ${line}`, autoLog: [...band().autoLog, line].slice(-5) });
   scheduleAuto(AUTO_LOOPS * (st.loop_seconds || 4) * 1000);
@@ -533,7 +554,13 @@ export const toggleEnabled = () => {
 
 export const start = ({ state$ }) => {
   state$Ref = state$;
-  const sub = state$.subscribe((st) => { try { trackLatest(st); } catch { /* slot shape not ready */ } });
+  const sub = state$.subscribe((st) => {
+    try {
+      trackLatest(st);
+    } catch {
+      /* slot shape not ready */
+    }
+  });
   const saved = savedEnabled();
   if (saved) patchBand({ enabled: saved === 'on' });
   connect().then((ok) => {

@@ -15,6 +15,7 @@ import {
   askBandleader,
   initialBand,
   isOverdubSlot,
+  polishSlot,
   punchSlot,
   regenerateSlot,
   removeSlotLayer,
@@ -144,10 +145,11 @@ const slotTools = (state, b) => {
               {
                 props: {
                   type: 'button',
-                  title: 'Polish with Stable Audio 3 Large (API, $0.08)',
+                  title:
+                    'Polish: Stable Audio 3 Large re-renders this take, same notes (API, $0.08)',
                   disabled: b.busy,
                 },
-                on: { click: () => regenerateSlot(idx, 'large') },
+                on: { click: () => polishSlot(idx) },
               },
               [i('.fa.fa-star'), ' polish'],
             ),
