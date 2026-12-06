@@ -339,6 +339,32 @@ export const addInstrument = (instrument, description, tier = 'small') =>
     return post('/api/layers', { instrument, description: description || '', tier });
   });
 
+/** The one prompt box: the backend plans it (Claude, else code), checks it against the
+ * words, and runs it. A selected AI slot is sent along so "more plucked" means that slot. */
+export const sendPrompt = (text, slotIndex) => {
+  if (band().busy) return null;
+  const selected = slotIndex != null ? layerIdForSlot(slotIndex) : null;
+  patchBand({ chat: [...band().chat, { role: 'user', text }] });
+  return run('working on it', async () => {
+    const sent = await sendSource();
+    if (sent) await syncLayers(sent);
+    const res = await post('/api/prompt', {
+      text,
+      selected,
+      tweak_amount: band().tweakAmount ?? TWEAK_DEFAULT,
+    });
+    const reply = res.actions?.length
+      ? res.actions.join(' · ')
+      : res.checks?.find((c) => !c.includes('→')) || 'Nothing to do: try naming an instrument or a slot.';
+    const acts = [
+      `read by ${res.by === 'claude' ? 'Claude' : 'code'} in ${res.plan_seconds}s · ${res.plan?.intent}`,
+      ...(res.checks ?? []).filter((c) => c.includes('→') || c.startsWith('added missing')).map((c) => `checked: ${c}`),
+    ];
+    patchBand({ chat: [...band().chat, { role: 'bot', text: reply, acts }] });
+    return res.session;
+  });
+};
+
 export const askBandleader = (message) => {
   if (band().busy) return null;
   patchBand({ chat: [...band().chat, { role: 'user', text: message }] });

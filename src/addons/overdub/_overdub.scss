@@ -102,10 +102,9 @@
 // slot tweak row (selected AI slot)
 .overdub-side .band-slot { display: flex; flex-direction: column; gap: 0.5em; padding: 0.6em; border-radius: 0.5em;
   background: color-mix(in srgb, var(--app-btn-primary-bg) 10%, transparent); }
-.overdub-side .band-tweak { display: grid; grid-template-columns: 1fr auto; gap: 0.4em; align-items: center;
-  .band-tweak-target { grid-column: 1 / -1; font-weight: 600; }
-  input[name='words'] { grid-column: 1 / -1; }
-  .band-tweak-amount { display: flex; align-items: center; gap: 0.4em; min-width: 0; color: var(--app-text-muted); font-size: 0.85em;
+.overdub-side .band-slot-target { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.4em;
+  .band-slot-name { font-weight: 600; }
+  .band-tweak-amount { display: flex; align-items: center; gap: 0.4em; min-width: 0; flex: 1 1 10em; max-width: 16em; color: var(--app-text-muted); font-size: 0.85em;
     input[type='range'] { flex: 1 1 auto; min-width: 0; width: 100%; accent-color: #4cc9a6; padding: 0; border: 0; background: none; } } }
 
 // window modes

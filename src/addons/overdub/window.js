@@ -11,8 +11,6 @@ import {
   i,
 } from 'iblokz-snabbdom-helpers';
 import {
-  addInstrument,
-  askBandleader,
   initialBand,
   isOverdubSlot,
   polishSlot,
@@ -27,7 +25,7 @@ import {
   toggleEnabled,
   setTweakAmount,
   toggleAuto,
-  tweakSlot,
+  sendPrompt,
   TWEAK_MAX,
   TWEAK_MIN,
   varySlot,
@@ -60,14 +58,6 @@ const keySelect = (b) => {
   );
 };
 
-const QUICK = ['drums', 'bass', 'keys', 'pad', 'guitar', 'strings'];
-const ASK = ['+ next instrument', 'build a band', 'polish one (large)'];
-const ASK_TEXT = {
-  '+ next instrument': 'Add the next instrument that would help this most.',
-  'build a band': 'Build a small band around my part: drums, bass and one more.',
-  'polish one (large)': 'Polish the most important layer with the large model.',
-};
-
 /** One-click new take under each AI slot (empty placeholder under other slots keeps rows even). */
 export const slotRegen = (state, idx) => {
   const b = { ...initialBand(), ...state.ui?.band };
@@ -94,24 +84,6 @@ export const slotRegen = (state, idx) => {
   );
 };
 
-const onAdd = (ev) => {
-  ev.preventDefault();
-  const f = ev.target.elements;
-  const instrument = f.instrument.value.trim();
-  if (!instrument) return;
-  addInstrument(instrument, f.sound.value.trim(), f.tier.value);
-  f.sound.value = '';
-};
-
-const onChat = (ev) => {
-  ev.preventDefault();
-  let el = ev.target.elements.msg;
-  const text = el.value.trim();
-  if (!text) return;
-  el.value = '';
-  askBandleader(text);
-};
-
 const slotTools = (state, b) => {
   const idx = state.ui?.loops?.selectedSlot;
   const slot = idx != null ? getLoopSlot(state, idx) : null;
@@ -129,9 +101,11 @@ const slotTools = (state, b) => {
   }
   const bars = b.bars || 4;
   return div('.band-slot', [
-    tweakForm(idx, slot, b),
-    div('.band-slot-tools', [
+    div('.band-slot-target', [
       span('.band-slot-name', slot.sample),
+      tweakAmount(b),
+    ]),
+    div('.band-slot-tools', [
       button(
         {
           props: { type: 'button', title: 'New take (small, ~1s)', disabled: b.busy },
@@ -184,48 +158,18 @@ const slotTools = (state, b) => {
   ]);
 };
 
-/** Tweak the selected AI slot: its own take + your words, keep ↔ change sets the strength. */
-const tweakForm = (idx, slot, b) =>
-  form(
-    '.band-tweak',
-    {
-      on: {
-        submit: (ev) => {
-          ev.preventDefault();
-          tweakSlot(idx, ev.target.elements.words.value);
-        },
-      },
-    },
+/** How far a tweak may move from the take (strength 0.45-0.65; listening tests, 6 Dec). */
+const tweakAmount = (b) =>
+  label(
+    '.band-tweak-amount',
+    { props: { title: `How much a tweak may change the take (strength ${b.tweakAmount.toFixed(2)})` } },
     [
-      span('.band-tweak-target', `tweak ${slot.sample.split(' · ')[0]}`),
+      span('keep'),
       input({
-        props: {
-          name: 'words',
-          placeholder: 'describe the sound: short, plucked, dry',
-          autocomplete: 'off',
-          title:
-            'Describe how it should sound (e.g. "pizzicato, short plucked notes"). Instructions like "less boomy" may not work.',
-        },
+        props: { type: 'range', min: TWEAK_MIN, max: TWEAK_MAX, step: 0.05, value: b.tweakAmount },
+        on: { input: (ev) => setTweakAmount(ev.target.value) },
       }),
-      label(
-        '.band-tweak-amount',
-        { props: { title: `How much may change (strength ${b.tweakAmount.toFixed(2)})` } },
-        [
-          span('keep'),
-          input({
-            props: {
-              type: 'range',
-              min: TWEAK_MIN,
-              max: TWEAK_MAX,
-              step: 0.05,
-              value: b.tweakAmount,
-            },
-            on: { input: (ev) => setTweakAmount(ev.target.value) },
-          }),
-          span('change'),
-        ],
-      ),
-      button({ props: { type: 'submit', disabled: b.busy } }, 'Tweak'),
+      span('change'),
     ],
   );
 
@@ -293,37 +237,8 @@ export default (state) => {
         ? [span('.band-label', b.key || ''), ...b.chords.map((c) => span('.band-chord', c))]
         : [span('.band-label', 'chords appear after the first layer')],
     ),
-    div(
-      '.band-quick',
-      QUICK.map((name) =>
-        button(
-          {
-            props: { type: 'button', disabled: b.busy || b.online === false },
-            on: { click: () => addInstrument(name) },
-          },
-          `+ ${name}`,
-        ),
-      ),
-    ),
-    form('.band-add', { on: { submit: onAdd } }, [
-      input({
-        props: { name: 'instrument', placeholder: 'instrument (e.g. cello)', autocomplete: 'off' },
-      }),
-      input({
-        props: {
-          name: 'sound',
-          placeholder: 'sound (optional), e.g. warm, plucked',
-          autocomplete: 'off',
-        },
-      }),
-      select({ props: { name: 'tier' } }, [
-        option({ props: { value: 'small' } }, 'small · live, free'),
-        ...(b.caps.polish ? [option({ props: { value: 'large' } }, 'large · polish ($)')] : []),
-      ]),
-      button({ props: { type: 'submit', disabled: b.busy || b.online === false } }, 'Add'),
-    ]),
     slotTools(state, b),
-    ...(b.caps.chat ? [bandChat(b)] : []),
+    promptBox(state, b),
     ...missingKeys(b),
   ]);
 };
@@ -358,15 +273,20 @@ const missingKeys = (b) => {
   if (b.online !== true) return [];
   const gone = [
     ...(b.caps.polish ? [] : ['polish needs STABILITY_API_KEY']),
-    ...(b.caps.chat ? [] : ['the bandleader chat needs ANTHROPIC_API_KEY']),
+    ...(b.caps.chat ? [] : ['no Claude key, so prompts are read by code (simple requests)']),
   ];
   return gone.length
     ? [div('.band-hint.band-missing', `Off: ${gone.join('; ')} (in the backend's .env).`)]
     : [];
 };
 
-const bandChat = (b) =>
-  div('.band-chat', [
+/** The one prompt box: new layers, or (with an AI slot selected) changes to that slot. */
+const promptBox = (state, b) => {
+  const idx = state.ui?.loops?.selectedSlot;
+  const slot = idx != null ? getLoopSlot(state, idx) : null;
+  const ours = isOverdubSlot(slot);
+  const name = ours ? slot.sample.split(' · ')[0] : null;
+  return div('.band-chat', [
     div(
       '.band-log',
       b.chat
@@ -378,26 +298,35 @@ const bandChat = (b) =>
           ]),
         ),
     ),
-    div(
-      '.band-quick',
-      ASK.filter((q) => b.caps.polish || !q.startsWith('polish')).map((q) =>
-        button(
-          {
-            props: { type: 'button', disabled: b.busy || b.online === false },
-            on: { click: () => askBandleader(ASK_TEXT[q]) },
+    form(
+      '.band-chatform',
+      {
+        on: {
+          submit: (ev) => {
+            ev.preventDefault();
+            const el = ev.target.elements.msg;
+            const text = el.value.trim();
+            if (!text) return;
+            el.value = '';
+            sendPrompt(text, ours ? idx : null);
           },
-          q,
-        ),
-      ),
-    ),
-    form('.band-chatform', { on: { submit: onChat } }, [
-      input({
-        props: {
-          name: 'msg',
-          placeholder: 'talk to the bandleader… "make the bass funkier"',
-          autocomplete: 'off',
         },
-      }),
-      button({ props: { type: 'submit', disabled: b.busy || b.online === false } }, 'Send'),
-    ]),
+      },
+      [
+        input({
+          props: {
+            name: 'msg',
+            placeholder: ours
+              ? `${name}: "more plucked", "redo bar 2", "-3 dB", "polish"`
+              : '"funky drums and a slap bass in D minor"',
+            autocomplete: 'off',
+            title: ours
+              ? `Goes to ${name}. Deselect the slot to add new layers.`
+              : 'Name instruments, a genre or a key. Select an AI slot to change it instead.',
+          },
+        }),
+        button({ props: { type: 'submit', disabled: b.busy || b.online === false } }, 'Go'),
+      ],
+    ),
   ]);
+};
