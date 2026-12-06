@@ -10,6 +10,7 @@
   padding: 0.8em 1em;
   border: 1px solid var(--app-btn-secondary-border);
   border-radius: 0.6em;
+  background: color-mix(in srgb, var(--app-input-bg) 85%, transparent);
   font-size: 0.85em;
 
   button { @include btn-toggle; font-size: 0.85em; padding: 0.3em 0.7em; }
@@ -76,9 +77,8 @@
   flex: 0 0 24em;
   max-width: 40vw;
   overflow-y: auto;
-  padding: 0.75rem 0.75rem 0.75rem 0;
+  padding: 0.75rem;
   box-sizing: border-box;
-  background: var(--app-input-bg);
 }
 
 @media (max-width: 700px) {
