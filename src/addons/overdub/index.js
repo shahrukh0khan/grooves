@@ -94,8 +94,11 @@ export default {
     if (b.view === 'popout') return elsewhere('Overdub is in its own window.', 'Back into Grooves', dock);
     return div('.overdub-side.in-pane', [overdubWindow(state)]);
   },
-  /** Hold the pane open on the Chat tab while the band is shown there. */
-  paneOpen: (state) => band(state).paneOpen && shownInPane(state),
+  /** Hold the side pane open (any tab) until the Band button closes it. */
+  paneOpen: (state) => {
+    const b = band(state);
+    return b.enabled && b.paneOpen && b.view === 'docked' && isLoopsWorkspace(state);
+  },
   /** Maximised: covers the workspace. */
   side: (state) =>
     band(state).enabled && band(state).view === 'max' && isLoopsWorkspace(state)
