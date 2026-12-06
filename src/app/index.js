@@ -76,7 +76,7 @@ if (module.hot) {
     stopAddons();
     patchSubscription.unsubscribe();
     state$.complete();
-    vnode$.complete();
+    // vnode$ is a piped Observable (no complete()); unsubscribing above already ends it
     // document.body.innerHTML = document.body.innerHTML;
   });
   module.hot.accept(function () {
