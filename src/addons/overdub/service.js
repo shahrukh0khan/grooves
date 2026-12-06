@@ -25,6 +25,7 @@ import {
 import { loopPlaybackDuration, slotSourceBpm } from '../../app/util/loop-tempo';
 import { beatsPerBar } from '../../app/util/transport-clock';
 import * as popout from './popout';
+import { isLoopsWorkspace, setActiveWorkspace, WORKSPACE_LOOPS } from '../../app/state/ui';
 
 const API = '';
 /** Layers we've placed in a slot at least once — if one later vanishes from the slots, the user cleared it. */
@@ -147,6 +148,10 @@ const call = async (path, opts = {}) => {
     const msg = Array.isArray(d)
       ? d.map((e) => `${(e.loc ?? []).slice(-1)[0] ?? ''} ${e.msg}`).join('; ')
       : d;
+    if (!msg && [502, 503, 504].includes(res.status)) {
+      // the dev proxy answers for a backend that isn't running
+      throw new Error("The Overdub backend isn't running on :8000. Start it, then try again.");
+    }
     throw new Error(msg || `backend ${res.status}`);
   }
   return body;
@@ -356,6 +361,7 @@ export const sendPrompt = (text, slotIndex) => {
   if (band().busy) return null;
   const selected = slotIndex != null ? layerIdForSlot(slotIndex) : null;
   patchBand({ chat: [...band().chat, { role: 'user', text }] });
+  const said = band().chat.length;
   return run('working on it', async () => {
     const sent = await sendSource();
     if (sent) await syncLayers(sent);
@@ -366,13 +372,21 @@ export const sendPrompt = (text, slotIndex) => {
     });
     const reply = res.actions?.length
       ? res.actions.join(' · ')
-      : res.checks?.find((c) => !c.includes('→')) || 'Nothing to do: try naming an instrument or a slot.';
+      : res.checks?.find((c) => !c.includes('→')) ||
+        'Nothing to do: try naming an instrument or a slot.';
     const acts = [
       `read by ${res.by === 'claude' ? 'Claude' : 'code'} in ${res.plan_seconds}s · ${res.plan?.intent}`,
-      ...(res.checks ?? []).filter((c) => c.includes('→') || c.startsWith('added missing')).map((c) => `checked: ${c}`),
+      ...(res.checks ?? [])
+        .filter((c) => c.includes('→') || c.startsWith('added missing'))
+        .map((c) => `checked: ${c}`),
     ];
     patchBand({ chat: [...band().chat, { role: 'bot', text: reply, acts }] });
     return res.session;
+  }).then((st) => {
+    // failed: answer in the chat too, not only in the status line
+    if (st == null && band().chat.length === said)
+      patchBand({ chat: [...band().chat, { role: 'bot', text: band().status }] });
+    return st;
   });
 };
 
@@ -571,6 +585,7 @@ export const stop = () => onStop();
 const connect = () =>
   call('/api/session')
     .then((st) => {
+      if (band().online === false) patchBand({ status: 'Overdub backend connected.' });
       patchBand({
         online: true,
         presets: st.presets ?? [],
@@ -588,7 +603,8 @@ const connect = () =>
       return true;
     })
     .catch(() => {
-      patchBand({ online: false, status: 'Overdub backend not reachable on :8000' });
+      if (band().online !== false)
+        patchBand({ online: false, status: 'Overdub backend not reachable on :8000' });
       return false;
     });
 
@@ -603,6 +619,8 @@ export const setPopoutRenderer = (fn) => {
 /** Show the docked window: open Grooves' side pane on its Chat tab. */
 const showInPane = (patch = {}) => {
   patchBand({ ...patch, view: 'docked', paneOpen: true });
+  // the window lives on the Loops screen: go there first (from Sequencer, Mixer, Settings)
+  if (!isLoopsWorkspace(getState())) dispatch(setActiveWorkspace(WORKSPACE_LOOPS));
   dispatch(setSidePaneTab(SIDE_PANE_CHAT));
 };
 
@@ -625,7 +643,9 @@ export const popOut = async () => {
     onClose: () => showInPane(), // closing the window docks it again
   });
   patchBand(
-    ok ? { view: 'popout' } : { status: 'The browser blocked the pop-out: allow pop-ups for this page.' },
+    ok
+      ? { view: 'popout' }
+      : { status: 'The browser blocked the pop-out: allow pop-ups for this page.' },
   );
 };
 
@@ -662,7 +682,12 @@ export const start = ({ state$ }) => {
   connect().then((ok) => {
     if (!saved) patchBand({ enabled: ok }); // first visit: on when the backend answers
   });
+  // backend down (not started yet, or restarted): keep trying, so the prompt box unlocks by itself
+  const retry = setInterval(() => {
+    if (band().enabled && band().online === false) connect();
+  }, 3000);
   onStop = () => {
+    clearInterval(retry);
     popout.close();
     clearTimeout(autoTimer);
     autoTimer = null;

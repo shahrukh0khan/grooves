@@ -90,10 +90,7 @@ const slotTools = (state, b) => {
   if (!isOverdubSlot(slot)) return null; // only an AI slot gets slot buttons
   const bars = b.bars || 4;
   return div('.band-slot', [
-    div('.band-slot-target', [
-      span('.band-slot-name', slot.sample),
-      tweakAmount(b),
-    ]),
+    div('.band-slot-target', [span('.band-slot-name', slot.sample), tweakAmount(b)]),
     div('.band-slot-tools', [
       button(
         {
@@ -151,7 +148,11 @@ const slotTools = (state, b) => {
 const tweakAmount = (b) =>
   label(
     '.band-tweak-amount',
-    { props: { title: `How much a tweak may change the take (strength ${b.tweakAmount.toFixed(2)})` } },
+    {
+      props: {
+        title: `How much a tweak may change the take (strength ${b.tweakAmount.toFixed(2)})`,
+      },
+    },
     [
       span('keep'),
       input({
@@ -205,9 +206,7 @@ export default (state) => {
           },
           on: { click: toggleAuto },
         },
-        !b.auto
-          ? '▶ auto mode'
-          : '■ auto mode',
+        !b.auto ? '▶ auto mode' : '■ auto mode',
       ),
       ...(b.autoLog.length
         ? [

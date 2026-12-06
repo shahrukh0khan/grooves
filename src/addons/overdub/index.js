@@ -47,7 +47,8 @@ const headerButton = (state) => {
       on: {
         click: (ev) => {
           ev.preventDefault();
-          if (!b.enabled) toggleEnabled(); // turning on opens the pane
+          if (!b.enabled)
+            toggleEnabled(); // turning on opens the pane
           else togglePane(open);
         },
       },
@@ -73,7 +74,8 @@ export default {
     const b = band(state);
     if (!b.enabled || !isLoopsWorkspace(state)) return null; // Grooves' own placeholder
     if (b.view === 'max') return elsewhere('Overdub is maximised.', 'Restore', toggleMax);
-    if (b.view === 'popout') return elsewhere('Overdub is in its own window.', 'Back into Grooves', dock);
+    if (b.view === 'popout')
+      return elsewhere('Overdub is in its own window.', 'Back into Grooves', dock);
     return div('.overdub-side.in-pane', [overdubWindow(state)]);
   },
   /** Hold the side pane open (any tab) until the Band button closes it. */
