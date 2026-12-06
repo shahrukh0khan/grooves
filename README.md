@@ -12,6 +12,43 @@ A browser-based drum sequencer prototype built on the iBlokz stack (Snabbdom, Rx
 - Waveform playback cursor synced to sequencer hits
 - Theme families (pixel, terminal, studio, crm) with light/dark modes
 
+## Overdub add-on (this fork)
+
+This fork adds **[Overdub](https://github.com/shahrukh0khan/overdub)**, an AI band from Stable Audio 3, as an optional add-on. Built at Music Hackspace London (5–6 Dec 2026). Switched off, Grooves is unchanged.
+
+**Run it** (needs the Overdub backend on :8000; its README covers the model and keys):
+
+```bash
+# terminal 1, in the overdub repo
+uv run uvicorn app.server:app --port 8000
+
+# terminal 2, here
+pnpm install && pnpm start:local    # http://localhost:37852
+```
+
+`start:local` serves plain HTTP on localhost. [`.proxyrc.json`](.proxyrc.json) forwards `/api` and `/files` to the backend, for `pnpm start` too.
+
+**Use it** on the Loops screen:
+
+- **Overdub** in the header opens the Overdub window in the side pane's **Chat** tab (turning the add-on on first); click again to hide it. The power button in the window's title bar switches the add-on off.
+- **Prompt box** (bottom of the window): "funky drums and a slap bass in D minor", "build a band", "a jazzy piano". Generated layers land in free loop slots, and the strip grows with Grooves' own add slot (up to 8). Nothing needs to be recorded first.
+- **Select an AI slot** to change it: type to it ("more plucked", "redo bar 2", "-3 dB", "polish"), or use its buttons (take, vary, polish, redo bar, remove) and the keep↔change slider. ↻ under each AI slot is a new take.
+- **▶ auto mode** adds instruments one at a time, two loops apart. Turned on early, it starts when any slot has a loop.
+- **Maximise** covers the workspace; **pop out** opens an always-on-top window (Document Picture-in-Picture in Chrome).
+
+**How it plugs in.** The add-on lives in [`src/addons/overdub/`](src/addons/overdub/). Grooves calls a few hooks from [`src/app/addons.js`](src/app/addons.js); with no add-on, each returns nothing.
+
+| Hook | Where Grooves calls it | Overdub uses it for |
+|---|---|---|
+| `start` / `stop` | `src/app/index.js` | connect to the backend; stop on hot reload |
+| `header` | `src/app/ui/header.js` | the Overdub button |
+| `chatPane` | `src/app/ui/shared/side-pane/chat.js` | the window, in place of the Chat tab placeholder |
+| `paneOpen` | `src/app/ui/workspaces/content.js`, `src/app/services/viewport.js` | holding the side pane open (the viewport refits as for the library) |
+| `side` | `src/app/ui/index.js` | the maximised window |
+| `slotExtra` | `src/app/ui/sections/loops/main.js` | ↻ under each AI slot |
+
+Other core changes: the viewport also refits when the slot count changes; the hot-reload cleanup no longer calls `vnode$.complete()` (it isn't a Subject, so the page froze after an edit); side-pane tabs use the app font, at a smaller size in the pixel theme so they fit.
+
 ## Development
 
 ```bash
