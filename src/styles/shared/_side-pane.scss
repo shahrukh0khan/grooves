@@ -32,6 +32,10 @@
     }
   }
 
+  // the pixel font is ~1em per letter: in the 17em pane "Library" needs ~90px of a 64px tab,
+  // so there the labels shrink with the row (cqi = 1% of its width), up to the normal size
+  .side-pane-tabs { container-type: inline-size; }
+
   .side-pane-tab {
     flex: 1 1 auto;
     width: 100%;
@@ -400,4 +404,9 @@
   aside.side-pane.library .list {
     @include thin-scrollbar(6px, #f0f2f5);
   }
+}
+
+[class*='theme-pixel'] .side-pane.library .side-pane-tab {
+  font-size: min(0.75em, 2.3cqi);
+  white-space: nowrap;
 }
