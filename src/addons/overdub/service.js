@@ -7,6 +7,7 @@
  * The dev server proxies /api and /files to the backend (.proxyrc.json).
  */
 import { dispatch } from 'iblokz-state';
+import { SIDE_PANE_CHAT, setSidePaneTab } from '../../app/state/side-pane';
 import { context, samples } from '../../app/services/audio';
 import {
   assignLoopSample,
@@ -64,6 +65,8 @@ export const initialBand = () => ({
   enabled: false, // the header switch; see start() for the first-load default
   // what the backend can do: polish needs a Stability key, the bandleader a Claude key
   caps: { polish: false, chat: false },
+  /** Docked = in Grooves' side pane, Chat tab; this holds the pane open there. */
+  paneOpen: false,
 });
 
 /** The header switch is remembered per browser: 'on' | 'off' | null (never set). */
@@ -559,7 +562,20 @@ export const setPopoutRenderer = (fn) => {
   popoutRender = fn;
 };
 
-export const toggleMax = () => patchBand({ view: band().view === 'max' ? 'docked' : 'max' });
+/** Show the docked window: open Grooves' side pane on its Chat tab. */
+const showInPane = (patch = {}) => {
+  patchBand({ ...patch, view: 'docked', paneOpen: true });
+  dispatch(setSidePaneTab(SIDE_PANE_CHAT));
+};
+
+/** Header "Band" button: open or close the side pane on Overdub (back from max / pop-out too). */
+export const togglePane = (shownNow) => {
+  if (band().view === 'popout') return dock();
+  if (band().view === 'max' || !shownNow) return showInPane();
+  patchBand({ paneOpen: false });
+};
+
+export const toggleMax = () => (band().view === 'max' ? showInPane() : patchBand({ view: 'max' }));
 
 /** Own window, always on top in Chrome. Must be called from a click. */
 export const popOut = async () => {
@@ -568,7 +584,7 @@ export const popOut = async () => {
     state$: state$Ref,
     render: popoutRender,
     title: 'Overdub · band',
-    onClose: () => patchBand({ view: 'docked' }), // closing the window docks it again
+    onClose: () => showInPane(), // closing the window docks it again
   });
   patchBand(
     ok ? { view: 'popout' } : { status: 'The browser blocked the pop-out: allow pop-ups for this page.' },
@@ -577,7 +593,7 @@ export const popOut = async () => {
 
 export const dock = () => {
   popout.close();
-  patchBand({ view: 'docked' });
+  showInPane();
 };
 
 /** Header switch. Off: no window, no ↻, auto band stops; AI layers stay in their slots as loops. */
@@ -588,7 +604,8 @@ export const toggleEnabled = () => {
     stopAuto();
     if (popout.isOpen()) popout.close();
   }
-  patchBand({ enabled: on, ...(on ? {} : { view: 'docked' }) });
+  if (on) showInPane({ enabled: true });
+  else patchBand({ enabled: false, view: 'docked', paneOpen: false });
   if (on && !band().online) connect(); // backend may have come up since
 };
 

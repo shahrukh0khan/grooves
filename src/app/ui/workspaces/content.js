@@ -16,6 +16,7 @@ import {
 } from '../../state/loops';
 import { fitLibraryLoopToSlot } from '../../util/loop-tempo';
 import { context, samples } from '../../services/audio';
+import { addonPaneOpen } from '../../addons';
 
 const isAssignedDrumSample = (state, kit, sample) =>
   getDrumsRows(state).some((row) => {
@@ -69,7 +70,7 @@ export const drumsWorkspace = (state, { preview = false } = {}) => {
 
 export const loopsWorkspace = (state, { preview = false } = {}) => {
   const slotIndex = state.ui?.loops?.selectedSlot;
-  const open = slotIndex != null && !!state.ui?.loops?.panels?.library;
+  const open = (slotIndex != null && !!state.ui?.loops?.panels?.library) || addonPaneOpen(state);
   const slot = slotIndex != null ? getLoopSlot(state, slotIndex) : null;
   const [editor, slotSettings] = loops(state);
 

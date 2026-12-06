@@ -4,7 +4,16 @@
  * renders nothing but its header button, so Grooves looks as upstream.
  */
 import { a, button, div, i, span } from 'iblokz-snabbdom-helpers';
-import { initialBand, setPopoutRenderer, start, stop, toggleEnabled } from './service';
+import {
+  dock,
+  initialBand,
+  setPopoutRenderer,
+  start,
+  stop,
+  toggleEnabled,
+  toggleMax,
+  togglePane,
+} from './service';
 import overdubWindow, { slotRegen } from './window';
 import { isLoopsWorkspace } from '../../app/state/ui';
 
@@ -36,18 +45,62 @@ const headerButton = (state) => {
   );
 };
 
+const tab = (state) => state.ui?.sidePane?.tab;
+
+/** Overdub is showing in the side pane's Chat tab right now. */
+const shownInPane = (state) => {
+  const b = band(state);
+  return b.enabled && b.view === 'docked' && isLoopsWorkspace(state) && tab(state) === 'chat';
+};
+
+const paneButton = (state) => {
+  const b = band(state);
+  if (!b.enabled) return null;
+  const open = b.paneOpen && shownInPane(state);
+  const title = open ? 'Hide the Overdub band pane' : 'Show the Overdub band pane (side pane, Chat tab)';
+  return a(
+    '.overdub-pane-toggle.control',
+    {
+      class: { active: open },
+      props: { title, 'aria-label': title, 'aria-pressed': String(open) },
+      on: {
+        click: (ev) => {
+          ev.preventDefault();
+          togglePane(open);
+        },
+      },
+    },
+    [i('.fa.fa-comments'), span('.overdub-toggle-label', ' Band')],
+  );
+};
+
+/** In the Chat tab while maximised or popped out: say where it went, with a way back. */
+const elsewhere = (text, label, onClick) =>
+  div('.overdub-pane-note', [
+    span(text),
+    button('.overdub-pane-back', { props: { type: 'button' }, on: { click: onClick } }, label),
+  ]);
+
 export default {
   name: 'overdub',
   start,
   stop,
-  header: headerButton,
-  /** Docked column right of the workspace, or maximised over it. */
-  side: (state) => {
+  header: (state) => [headerButton(state), paneButton(state)],
+  /** Docked: the whole window in Grooves' side pane, Chat tab (loops screen only). */
+  chatPane: (state) => {
     const b = band(state);
-    if (!b.enabled || b.view === 'popout') return null; // popped out: Grooves gets its full width
-    if (!isLoopsWorkspace(state)) return null; // docked or maximised only beside the loops
-    return div('.overdub-side', { class: { max: b.view === 'max' } }, [overdubWindow(state)]);
+    if (!b.enabled || !isLoopsWorkspace(state)) return null; // Grooves' own placeholder
+    if (b.view === 'max') return elsewhere('Overdub is maximised.', 'Restore', toggleMax);
+    if (b.view === 'popout') return elsewhere('Overdub is in its own window.', 'Back into Grooves', dock);
+    return div('.overdub-side.in-pane', [overdubWindow(state)]);
   },
+  /** Hold the pane open on the Chat tab while the band is shown there. */
+  paneOpen: (state) => band(state).paneOpen && shownInPane(state),
+  /** Maximised: covers the workspace. */
+  side: (state) =>
+    band(state).enabled && band(state).view === 'max' && isLoopsWorkspace(state)
+      ? div('.overdub-side.max', [overdubWindow(state)])
+      : null,
   /** ↻ under each AI slot. */
   slotExtra: (state, index) => (band(state).enabled ? slotRegen(state, index) : null),
 };

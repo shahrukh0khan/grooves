@@ -1,6 +1,7 @@
 import { div, span, button, textarea } from 'iblokz-snabbdom-helpers';
 import { dispatch } from 'iblokz-state';
 import { setChatDraft } from '../../../state/side-pane';
+import { addonChatPane } from '../../../addons';
 
 /** Single-line start; grow with content up to a soft max (iblokz/ide commit box). */
 const CHAT_MSG_MIN = 28;
@@ -16,6 +17,8 @@ const fitChatMessage = (el) => {
 
 /** Placeholder — assistant / chat product shape TBD. */
 export default (state) => {
+  const addon = addonChatPane(state);
+  if (addon.length) return div('.side-pane-chat.addon-chat', addon);
   const draft = state?.ui?.sidePane?.chatDraft ?? '';
 
   return div('.side-pane-chat', [

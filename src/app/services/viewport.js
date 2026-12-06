@@ -7,6 +7,7 @@ import { stepsPerBar } from '../state/sequencer-measures';
 import { afterPaint, animateBoxSize, whenTransitionEnd } from '../util/transition';
 import { isFullscreen } from '../util/fullscreen';
 import { loopsSlotCount } from '../state/loops';
+import { addonPaneOpen } from '../addons';
 
 let resizeObserver = null;
 let fitRaf = 0;
@@ -110,7 +111,7 @@ const endAnimating = (gen) => {
 
 const libraryOpen = (s) =>
   s.activeWorkspace === WORKSPACE_LOOPS
-    ? s.selectedSlot != null && !!s.loopsLibrary
+    ? (s.selectedSlot != null && !!s.loopsLibrary) || !!s.addonPane
     : s.selectedRow != null && !!s.drumsLibrary;
 
 const settingsOpen = (s) =>
@@ -124,7 +125,8 @@ const panelLayoutChanged = (a, b) =>
   a.drumsLibrary !== b.drumsLibrary ||
   a.drumsSettings !== b.drumsSettings ||
   a.loopsLibrary !== b.loopsLibrary ||
-  a.loopsSettings !== b.loopsSettings;
+  a.loopsSettings !== b.loopsSettings ||
+  a.addonPane !== b.addonPane;
 
 /**
  * Freeze scale via state while library/settings max-width runs, then refit.
@@ -318,6 +320,8 @@ export const start = ({ state$ }) => {
             loopsSettings: s.ui?.loops?.panels?.settings,
             rows: drums?.rows?.length,
             loopSlots: loopsSlotCount(s),
+            addonPane: addonPaneOpen(s),
+            sidePaneTab: s.ui?.sidePane?.tab,
             steps: stepsPerBar(s) || drums?.pattern?.steps,
             width: s.viewport?.screen?.width,
             activeWorkspace: s.ui?.activeWorkspace,
@@ -334,6 +338,8 @@ export const start = ({ state$ }) => {
             a.loopsSettings === b.loopsSettings &&
             a.rows === b.rows &&
             a.loopSlots === b.loopSlots &&
+            a.addonPane === b.addonPane &&
+            a.sidePaneTab === b.sidePaneTab &&
             a.steps === b.steps &&
             a.width === b.width &&
             a.activeWorkspace === b.activeWorkspace &&
