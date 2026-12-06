@@ -1,17 +1,44 @@
 /**
  * Overdub add-on: AI band layers from Stable Audio 3 (backend: shahrukh0khan/overdub).
- * Plugs into Grooves only through the hooks in src/app/addons.js.
+ * Plugs into Grooves only through the hooks in src/app/addons.js. Switched off, it
+ * renders nothing but its header button, so Grooves looks as upstream.
  */
-import { div } from 'iblokz-snabbdom-helpers';
-import { start, stop } from './service';
+import { a, div, i, span } from 'iblokz-snabbdom-helpers';
+import { initialBand, start, stop, toggleEnabled } from './service';
 import overdubWindow, { slotRegen } from './window';
+
+const band = (state) => ({ ...initialBand(), ...state.ui?.band });
+
+const headerButton = (state) => {
+  const b = band(state);
+  const title = b.enabled
+    ? 'Overdub AI band: on (click to turn off)'
+    : b.online === false
+      ? 'Overdub AI band: off. Backend not reachable on :8000'
+      : 'Overdub AI band: off (click to turn on)';
+  return a(
+    '.overdub-toggle.control',
+    {
+      class: { active: b.enabled },
+      props: { title, 'aria-label': title, 'aria-pressed': String(b.enabled) },
+      on: {
+        click: (ev) => {
+          ev.preventDefault();
+          toggleEnabled();
+        },
+      },
+    },
+    [i('.fa.fa-magic'), span('.overdub-toggle-label', ' Overdub')],
+  );
+};
 
 export default {
   name: 'overdub',
   start,
   stop,
+  header: headerButton,
   /** Docked column to the right of the workspace. */
-  side: (state) => div('.overdub-side', [overdubWindow(state)]),
+  side: (state) => (band(state).enabled ? div('.overdub-side', [overdubWindow(state)]) : null),
   /** ↻ under each AI slot. */
-  slotExtra: (state, index) => slotRegen(state, index),
+  slotExtra: (state, index) => (band(state).enabled ? slotRegen(state, index) : null),
 };

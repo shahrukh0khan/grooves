@@ -85,3 +85,15 @@
   .app-body { flex-direction: column; }
   .overdub-side { flex: 0 0 auto; max-width: none; max-height: 45vh; padding: 0 0.5rem 0.5rem; }
 }
+
+.overdub-side .band-missing { font-size: 0.85em; border-top: 1px solid var(--app-btn-secondary-border); padding-top: 0.5em; }
+
+// header switch (rendered by the add-on's header hook)
+.site-controls .overdub-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35em;
+  &.active { color: #4cc9a6; }
+  .overdub-toggle-label { font-size: 0.8em; }
+}
+@media (max-width: 700px) { .site-controls .overdub-toggle .overdub-toggle-label { display: none; } }

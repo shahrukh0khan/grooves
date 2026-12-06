@@ -15,6 +15,7 @@ import {
 } from '../util/load-mode';
 import dropdown from './components/dropdown';
 import headerTransport from './header-transport';
+import { addonHeader } from '../addons';
 
 const headerProgress = (scrollY) => Math.min(1, scrollY / 120);
 
@@ -151,6 +152,7 @@ export default (state) => {
         div(
           '.site-nav-end.site-controls',
           [].concat(
+            addonHeader(state),
             dropdown('.flags.control', {
               flags: true,
               handle: [

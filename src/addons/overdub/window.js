@@ -49,7 +49,8 @@ const ASK_TEXT = {
 export const slotRegen = (state, idx) => {
   const b = { ...initialBand(), ...state.ui?.band };
   const slot = getLoopSlot(state, idx);
-  if (!isOverdubSlot(slot)) return span('.band-slot-regen.placeholder', { attrs: { 'aria-hidden': 'true' } });
+  if (!isOverdubSlot(slot))
+    return span('.band-slot-regen.placeholder', { attrs: { 'aria-hidden': 'true' } });
   return button(
     '.band-slot-regen',
     {
@@ -92,7 +93,10 @@ const slotTools = (state, b) => {
   const idx = state.ui?.loops?.selectedSlot;
   const slot = idx != null ? getLoopSlot(state, idx) : null;
   if (!isOverdubSlot(slot)) {
-    return div('.band-hint', 'Select an AI slot to regenerate, polish or redo single bars.');
+    return div(
+      '.band-hint',
+      `Select an AI slot to regenerate${b.caps.polish ? ', polish' : ''} or redo single bars.`,
+    );
   }
   const bars = b.bars || 4;
   return div('.band-slot-tools', [
@@ -111,17 +115,21 @@ const slotTools = (state, b) => {
       },
       '~ vary',
     ),
-    button(
-      {
-        props: {
-          type: 'button',
-          title: 'Polish with Stable Audio 3 Large (API, $0.08)',
-          disabled: b.busy,
-        },
-        on: { click: () => regenerateSlot(idx, 'large') },
-      },
-      [i('.fa.fa-star'), ' polish'],
-    ),
+    ...(b.caps.polish
+      ? [
+          button(
+            {
+              props: {
+                type: 'button',
+                title: 'Polish with Stable Audio 3 Large (API, $0.08)',
+                disabled: b.busy,
+              },
+              on: { click: () => regenerateSlot(idx, 'large') },
+            },
+            [i('.fa.fa-star'), ' polish'],
+          ),
+        ]
+      : []),
     span('.band-label', 'redo bar'),
     ...Array.from({ length: bars }, (_, n) =>
       button(
@@ -157,7 +165,10 @@ export default (state) => {
       select(
         '.band-genre',
         {
-          props: { title: 'Genre for new layers (picks matching sounds)', disabled: b.online === false },
+          props: {
+            title: 'Genre for new layers (picks matching sounds)',
+            disabled: b.online === false,
+          },
           on: { change: (ev) => setGenre(ev.target.value) },
         },
         [
@@ -182,9 +193,20 @@ export default (state) => {
           },
           on: { click: toggleAuto },
         },
-        !b.auto ? '▶ auto band' : b.autoWaiting ? '● auto armed · waiting for a loop' : '■ stop auto',
+        !b.auto
+          ? '▶ auto band'
+          : b.autoWaiting
+            ? '● auto armed · waiting for a loop'
+            : '■ stop auto',
       ),
-      ...(b.autoLog.length ? [div('.band-autolog', b.autoLog.map((l) => div(l)))] : []),
+      ...(b.autoLog.length
+        ? [
+            div(
+              '.band-autolog',
+              b.autoLog.map((l) => div(l)),
+            ),
+          ]
+        : []),
     ]),
     div(
       '.band-chords',
@@ -217,45 +239,61 @@ export default (state) => {
       }),
       select({ props: { name: 'tier' } }, [
         option({ props: { value: 'small' } }, 'small · live, free'),
-        option({ props: { value: 'large' } }, 'large · polish ($)'),
+        ...(b.caps.polish ? [option({ props: { value: 'large' } }, 'large · polish ($)')] : []),
       ]),
       button({ props: { type: 'submit', disabled: b.busy || b.online === false } }, 'Add'),
     ]),
     slotTools(state, b),
-    div('.band-chat', [
-      div(
-        '.band-log',
-        b.chat
-          .slice(-8)
-          .map((m) =>
-            div(`.band-msg.${m.role}`, [
-              m.text,
-              ...(m.acts?.length ? [div('.band-acts', m.acts.join('\n'))] : []),
-            ]),
-          ),
-      ),
-      div(
-        '.band-quick',
-        ASK.map((q) =>
-          button(
-            {
-              props: { type: 'button', disabled: b.busy || b.online === false },
-              on: { click: () => askBandleader(ASK_TEXT[q]) },
-            },
-            q,
-          ),
-        ),
-      ),
-      form('.band-chatform', { on: { submit: onChat } }, [
-        input({
-          props: {
-            name: 'msg',
-            placeholder: 'talk to the bandleader… "make the bass funkier"',
-            autocomplete: 'off',
-          },
-        }),
-        button({ props: { type: 'submit', disabled: b.busy || b.online === false } }, 'Send'),
-      ]),
-    ]),
+    ...(b.caps.chat ? [bandChat(b)] : []),
+    ...missingKeys(b),
   ]);
 };
+
+/** What the backend's keys leave out, in one quiet line (nothing when all is there). */
+const missingKeys = (b) => {
+  if (b.online !== true) return [];
+  const gone = [
+    ...(b.caps.polish ? [] : ['polish needs STABILITY_API_KEY']),
+    ...(b.caps.chat ? [] : ['the bandleader chat needs ANTHROPIC_API_KEY']),
+  ];
+  return gone.length
+    ? [div('.band-hint.band-missing', `Off: ${gone.join('; ')} (in the backend's .env).`)]
+    : [];
+};
+
+const bandChat = (b) =>
+  div('.band-chat', [
+    div(
+      '.band-log',
+      b.chat
+        .slice(-8)
+        .map((m) =>
+          div(`.band-msg.${m.role}`, [
+            m.text,
+            ...(m.acts?.length ? [div('.band-acts', m.acts.join('\n'))] : []),
+          ]),
+        ),
+    ),
+    div(
+      '.band-quick',
+      ASK.filter((q) => b.caps.polish || !q.startsWith('polish')).map((q) =>
+        button(
+          {
+            props: { type: 'button', disabled: b.busy || b.online === false },
+            on: { click: () => askBandleader(ASK_TEXT[q]) },
+          },
+          q,
+        ),
+      ),
+    ),
+    form('.band-chatform', { on: { submit: onChat } }, [
+      input({
+        props: {
+          name: 'msg',
+          placeholder: 'talk to the bandleader… "make the bass funkier"',
+          autocomplete: 'off',
+        },
+      }),
+      button({ props: { type: 'submit', disabled: b.busy || b.online === false } }, 'Send'),
+    ]),
+  ]);

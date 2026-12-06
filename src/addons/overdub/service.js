@@ -56,7 +56,27 @@ export const initialBand = () => ({
   genres: [],
   style: '',
   keySource: 'auto', // auto = detected from your take, user = chosen, off = no key
+  enabled: false, // the header switch; see start() for the first-load default
+  // what the backend can do: polish needs a Stability key, the bandleader a Claude key
+  caps: { polish: false, chat: false },
 });
+
+/** The header switch is remembered per browser: 'on' | 'off' | null (never set). */
+const ENABLED_KEY = 'overdub.enabled';
+const savedEnabled = () => {
+  try {
+    return localStorage.getItem(ENABLED_KEY);
+  } catch {
+    return null;
+  }
+};
+const saveEnabled = (on) => {
+  try {
+    localStorage.setItem(ENABLED_KEY, on ? 'on' : 'off');
+  } catch {
+    /* private mode: the switch still works for this visit */
+  }
+};
 
 const patchBand = (patch) =>
   dispatch((s) => ({ ...s, ui: { ...s.ui, band: { ...initialBand(), ...s.ui?.band, ...patch } } }));
@@ -449,11 +469,10 @@ export const toggleAuto = () => {
 let onStop = () => {};
 export const stop = () => onStop();
 
-export const start = ({ state$ }) => {
-  state$Ref = state$;
-  const sub = state$.subscribe((st) => { try { trackLatest(st); } catch { /* slot shape not ready */ } });
+/** Ask the backend what it can do. Resolves to true when it answered. */
+const connect = () =>
   call('/api/session')
-    .then((st) =>
+    .then((st) => {
       patchBand({
         online: true,
         presets: st.presets ?? [],
@@ -462,9 +481,36 @@ export const start = ({ state$ }) => {
         style: st.style ?? '',
         key: st.key,
         keySource: st.key_source ?? 'auto',
-      }),
-    )
-    .catch(() => patchBand({ online: false, status: 'Overdub backend not reachable on :8000' }));
+        caps: {
+          polish: !!st.tiers?.large?.ok,
+          // backends from before chat.ok existed always had the bandleader
+          chat: st.chat ? !!st.chat.ok : true,
+        },
+      });
+      return true;
+    })
+    .catch(() => {
+      patchBand({ online: false, status: 'Overdub backend not reachable on :8000' });
+      return false;
+    });
+
+/** Header switch. Off: no window, no ↻, auto band stops; AI layers stay in their slots as loops. */
+export const toggleEnabled = () => {
+  const on = !band().enabled;
+  saveEnabled(on);
+  if (!on) stopAuto();
+  patchBand({ enabled: on });
+  if (on && !band().online) connect(); // backend may have come up since
+};
+
+export const start = ({ state$ }) => {
+  state$Ref = state$;
+  const sub = state$.subscribe((st) => { try { trackLatest(st); } catch { /* slot shape not ready */ } });
+  const saved = savedEnabled();
+  if (saved) patchBand({ enabled: saved === 'on' });
+  connect().then((ok) => {
+    if (!saved) patchBand({ enabled: ok }); // first visit: on when the backend answers
+  });
   onStop = () => {
     clearTimeout(autoTimer);
     autoTimer = null;
