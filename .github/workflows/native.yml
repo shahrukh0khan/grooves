@@ -21,6 +21,9 @@ jobs:
   android:
     name: Android APK
     runs-on: ubuntu-latest
+    # Parcel inlines process.env.FS_TOKEN into the Cap web build.
+    env:
+      FS_TOKEN: ${{ secrets.FS_TOKEN }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4

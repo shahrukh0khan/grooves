@@ -1,6 +1,7 @@
 @import '~node_modules/@fontsource/open-sans/index.css';
 @import '~node_modules/@fontsource/fira-code/index.css';
 @import '~node_modules/font-awesome/css/font-awesome.min.css';
+@import '~node_modules/cc-icons/css/cc-icons.min.css';
 @import 'theme/registry';
 @import 'theme/emit';
 @import 'theme/mixins';
@@ -14,6 +15,7 @@
 @import 'layout/shell';
 @import 'layout/strip';
 @import 'shared/library';
+@import 'shared/side-pane';
 @import 'shared/settings';
 @import 'sections/sequencer';
 @import 'sections/measures-strip';

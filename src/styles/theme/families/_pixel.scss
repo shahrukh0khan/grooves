@@ -35,6 +35,8 @@ $pixel-dark: map-merge($pixel-shared, (
   arrow-shadow: #251d36,
   control-border-formed: "rgba(220, 247, 225, 0.4)",
   control-bg-formed: "rgba(39, 37, 45, 0.5)",
+  danger: #f07178,
+  danger-hover: #ff8a90,
 ));
 
 $pixel-light: map-merge($pixel-shared, (
@@ -64,4 +66,6 @@ $pixel-light: map-merge($pixel-shared, (
   arrow-shadow: #9a8fb5,
   control-border-formed: "rgba(81, 75, 94, 0.35)",
   control-bg-formed: "rgba(232, 228, 240, 0.6)",
+  danger: #c44c6a,
+  danger-hover: #d45a78,
 ));

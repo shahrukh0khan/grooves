@@ -115,7 +115,7 @@ tracks:
         sourceBpms: [120]
         layers: 1
         duration: 2.0             # 1 bar @ 120
-        inserts: { vcf: { cutoff: 0.64, resonance: 0 } }
+        inserts: { vcf: { cutoff: 1, resonance: 0 } }
         sends: { reverb: 0, delay: 0 }
         volume: 0.85
         muted: false
@@ -129,7 +129,7 @@ tracks:
         sourceBpms: [120]
         layers: 1
         duration: 4.0             # 2 bars @ 120
-        inserts: { vcf: { cutoff: 0.64, resonance: 0 } }
+        inserts: { vcf: { cutoff: 1, resonance: 0 } }
         sends: { reverb: 0, delay: 0 }
         volume: 0.85
         muted: false
@@ -140,7 +140,7 @@ tracks:
         sourceBpm: null
         layers: 0
         duration: 0
-        inserts: { vcf: { cutoff: 0.64, resonance: 0 } }
+        inserts: { vcf: { cutoff: 1, resonance: 0 } }
         sends: { reverb: 0, delay: 0 }
         volume: 0.85
         muted: false
@@ -151,7 +151,7 @@ tracks:
         sourceBpm: null
         layers: 0
         duration: 0
-        inserts: { vcf: { cutoff: 0.64, resonance: 0 } }
+        inserts: { vcf: { cutoff: 1, resonance: 0 } }
         sends: { reverb: 0, delay: 0 }
         volume: 0.85
         muted: false
@@ -168,16 +168,27 @@ mixer:
       feedback: 0.35
 
 # -----------------------------------------------------------------------------
+# settings — persisted prefs (recording trim; MIDI/audio panes ephemeral-ish)
+# -----------------------------------------------------------------------------
+
+settings:
+  recording:
+    inputGainDb: 6            # default +6; 0 = unity (−12…+24)
+
+# -----------------------------------------------------------------------------
 # ui — layout only (not DAW Structure / not track content)
 # -----------------------------------------------------------------------------
 # Ephemeral omitted: playhead, cuedBar, viewport, buffers, routing,
-# library.kits, armed/playing transport flags.
+# library.kits, armed/playing transport flags, freesound query/results,
+# sidePane.previewKey. sidePane.tab / sessionPath are layout (optional).
 
 ui:
   activeWorkspace: drums
   workspacesStripOpen: true
   library:
     path: [library, loops, basic_loops]
+  sidePane:
+    tab: library              # library | freesound | session | chat
   drums:
     selectedRow: null
     currentBar: 0

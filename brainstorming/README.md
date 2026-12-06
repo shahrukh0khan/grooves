@@ -13,9 +13,10 @@ Implementation specs graduate to `planning/`; completed work is recorded in `sum
 - [`track-model.md`](track-model.md) — track types, naming, session structure, MIDI mapping
 - [`transport.md`](transport.md) — session vs per-track transport, shared startTime, scheduling
 - [`loops.md`](loops.md) — loop track MVP (4 slots, record, quantize, virtual click)
-- [`loop-recording-capture.md`](loop-recording-capture.md) — mic DSP defaults, MediaRecorder bitrate, `processMic` toggle; PCM path later
+- [`loop-recording-capture.md`](loop-recording-capture.md) — mic DSP defaults, `processMic`, ScriptProcessor PCM, input gain/meter; AudioWorklet later
 - [`hmr-reconnect.md`](hmr-reconnect.md) — Parcel HMR WS drop → stale tab; reconnect via runtime patch (not app code); no reload-as-HMR
 - [`workspaces.md`](workspaces.md) — strip switcher, one workspace per track, mixer & routing screens
+- [`side-pane.md`](side-pane.md) — left pane tabs: Library / FreeSound / Session / Chat (xAmplR FreeSound)
 - [`app-structure.md`](app-structure.md) — folder roles (`state/` / `services/` / `util/`), dual action edge, silos, UI axes; vs jam & world-metronome
 
 **Stack-wide (iblokz):** [`org/iblokz/brainstorming/architecture/folder-constraints.md`](../../../org/iblokz/brainstorming/architecture/folder-constraints.md) — one-way loop, `actions.*` vs `dispatch(reducer)`, service silos, util/lib, UI structure vs content (2026-10-29 session).
@@ -27,9 +28,9 @@ Implementation specs graduate to `planning/`; completed work is recorded in `sum
 
 ## Current focus
 
-**Active:** app structure refactor — grow `state/`, purify `util/`, move live audio to `services/audio/` ([`planning/2026-10-21-01-app-structure-refactor.md`](../planning/2026-10-21-01-app-structure-refactor.md), [`app-structure.md`](app-structure.md)). Align with iblokz folder constraints (domain helpers in slices; engine as silo).
+**Active:** polish + scenes path — FreeSound attribution store, manual record-latency trim, AudioWorklet PCM, scenes / `target-shape` v2.
 
-**Implemented (recent):** loop track MVP, workspaces strip + mixer, **grooves-project** YAML ± ZIP save/load, **MIDI** drum export, **DAWproject** session-clips export, **MIDI controller input** + seq record (MPK mini IV). **Still open:** scenes / `target-shape` v2, MIDI clock / learn.
+**Implemented (recent):** side pane (Library / Search / Session / Chat), FreeSound assign MVP, PCM loop capture + input meter/gain, routing heal for grown rows/slots, BPM remount without double grid, loop track MVP, workspaces strip + mixer, **grooves-project** YAML ± ZIP, **MIDI** / **DAWproject** export, **MIDI controller** (MPK mini IV). **Still open:** scenes v2, MIDI clock / learn, attribution store, latency UI.
 
 ## Quick links
 
@@ -44,4 +45,5 @@ Implementation specs graduate to `planning/`; completed work is recorded in `sum
 - 🎙️ **Loop capture:** [`loop-recording-capture.md`](loop-recording-capture.md)
 - 🔥 **HMR reconnect:** [`hmr-reconnect.md`](hmr-reconnect.md)
 - 🖥️ **Workspaces:** [`workspaces.md`](workspaces.md)
+- 📚 **Side pane:** [`side-pane.md`](side-pane.md)
 - 📦 **What exists today:** [README](../README)

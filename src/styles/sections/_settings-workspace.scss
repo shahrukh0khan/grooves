@@ -77,11 +77,73 @@
     cursor: pointer;
   }
 
+  select {
+    @include control-select;
+    flex: 1 1 auto;
+    min-width: 0;
+    border: 1px solid var(--app-input-border);
+    background: var(--app-input-bg);
+  }
+
   .settings-field-value {
     flex: 1 0 3.5em;
     white-space: nowrap;
     text-align: right;
     font-variant-numeric: tabular-nums;
+  }
+}
+
+// Recording — stacked like loops header input group (source → meter → gain).
+.settings-pane.recording {
+  .settings-recording-input {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.4em;
+    max-width: 22em;
+  }
+
+  .settings-recording-label {
+    @include label-muted(0.65em);
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+  }
+
+  .settings-recording-input > select {
+    @include control-select;
+    width: 100%;
+    min-width: 0;
+    border: 1px solid var(--app-input-border);
+    background: var(--app-input-bg);
+    padding: 0.4em 0.55em;
+    font-size: 0.8em;
+  }
+
+  .settings-recording-level {
+    width: 100%;
+  }
+
+  .settings-recording-gain-row {
+    display: flex;
+    flex-flow: row nowrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.75em;
+    margin-top: 0.15em;
+  }
+
+  .settings-recording-gain-value {
+    font-size: 0.7em;
+    font-variant-numeric: tabular-nums;
+    color: var(--app-text-muted);
+    @include text-shadow-label;
+  }
+
+  .settings-recording-input > input[type='range'] {
+    width: 100%;
+    margin: 0;
+    accent-color: var(--app-btn-primary-bg);
+    cursor: pointer;
   }
 }
 

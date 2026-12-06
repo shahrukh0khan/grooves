@@ -17,9 +17,9 @@ import {
   slotClear,
   slotHasContent,
   slotTogglePlayRec,
-  LOOPS_SLOT_COUNT,
-  LOOPS_SLOTS_SHOWN,
-  visibleLoopSlotCount,
+  addLoopSlot,
+  loopsSlotCount,
+  LOOPS_SLOT_MAX,
 } from '../../app/state/loops';
 import { loopPlaybackDuration, slotSourceBpm } from '../../app/util/loop-tempo';
 import { beatsPerBar } from '../../app/util/transport-clock';
@@ -158,7 +158,7 @@ const post = (path, body) =>
 const dbToVolume = (db) => Math.max(0, Math.min(1, 0.85 * 10 ** ((db ?? 0) / 20)));
 
 const findSlotFor = (s, layerId) => {
-  for (let i = 0; i < LOOPS_SLOT_COUNT; i++) {
+  for (let i = 0; i < loopsSlotCount(s); i++) {
     const slot = getLoopSlot(s, i);
     if (slot?.overdubId === layerId && isOurs(slot)) return i;
   }
@@ -166,11 +166,15 @@ const findSlotFor = (s, layerId) => {
 };
 
 const freeSlot = (s) => {
-  for (let i = 0; i < LOOPS_SLOT_COUNT; i++) {
+  for (let i = 0; i < loopsSlotCount(s); i++) {
     const slot = getLoopSlot(s, i);
     if (!slotHasContent(slot) && slot?.process === 'empty') return i;
   }
-  return null;
+  // all full: grow the strip with Grooves' own add (up to LOOPS_SLOT_MAX)
+  const n = loopsSlotCount(s);
+  if (n >= LOOPS_SLOT_MAX) return null;
+  dispatch(addLoopSlot);
+  return loopsSlotCount(getState()) > n ? n : null;
 };
 
 /** Bring the loop slots in line with the backend session: new / changed / removed layers, levels. */
@@ -187,7 +191,7 @@ const syncLayers = async (st) => {
 
   // removed on the backend → clear their slots
   const s0 = getState();
-  for (let i = 0; i < LOOPS_SLOT_COUNT; i++) {
+  for (let i = 0; i < loopsSlotCount(s0); i++) {
     const sl = getLoopSlot(s0, i);
     if (isOurs(sl) && !ids.has(sl.overdubId)) dispatch(clearSlot(i));
   }
@@ -274,7 +278,7 @@ const slotSig = (slot) => slot.bufferKeys.join('|') + '#' + slot.layers;
 
 const trackLatest = (s) => {
   const sigs = new Map();
-  for (let i = 0; i < LOOPS_SLOT_COUNT; i++) {
+  for (let i = 0; i < loopsSlotCount(s); i++) {
     const slot = getLoopSlot(s, i);
     if (slotHasContent(slot) && !isOurs(slot)) sigs.set(i, slotSig(slot));
   }
@@ -298,7 +302,7 @@ const trackLatest = (s) => {
 const sourceSlotIndex = (s) => {
   const ok = (i) => slotHasContent(getLoopSlot(s, i)) && !isOurs(getLoopSlot(s, i));
   if (latestSlot != null && ok(latestSlot)) return latestSlot;
-  for (let i = 0; i < LOOPS_SLOT_COUNT; i++) if (ok(i)) return i;
+  for (let i = 0; i < loopsSlotCount(s); i++) if (ok(i)) return i;
   return null;
 };
 
@@ -576,20 +580,6 @@ export const dock = () => {
   patchBand({ view: 'docked' });
 };
 
-// ---------- slots on demand ----------
-
-const setExtraSlots = (n) =>
-  dispatch((s) => ({
-    ...s,
-    ui: { ...s.ui, loops: { ...s.ui?.loops, extraSlots: Math.max(0, n) } },
-  }));
-
-/** + after the last slot: one more empty slot on screen (state holds LOOPS_SLOT_COUNT). */
-export const addSlot = () => {
-  const shown = visibleLoopSlotCount(getState());
-  if (shown < LOOPS_SLOT_COUNT) setExtraSlots(shown + 1 - LOOPS_SLOTS_SHOWN);
-};
-
 /** Header switch. Off: no window, no ↻, auto band stops; AI layers stay in their slots as loops. */
 export const toggleEnabled = () => {
   const on = !band().enabled;
@@ -597,7 +587,6 @@ export const toggleEnabled = () => {
   if (!on) {
     stopAuto();
     if (popout.isOpen()) popout.close();
-    setExtraSlots(0); // back to Grooves' 4 (slots that hold audio stay on screen)
   }
   patchBand({ enabled: on, ...(on ? {} : { view: 'docked' }) });
   if (on && !band().online) connect(); // backend may have come up since

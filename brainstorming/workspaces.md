@@ -313,10 +313,7 @@ routing: { nodes, edges }
 
 ## Library & side panels
 
-**Open question:** sample library stays a **side panel** reachable from `sample-seq` workspaces only, or a strip item?
-
-- **Leaning:** contextual panel inside / beside the active track workspace (as today), not a strip tab.
-- Loop/instrument workspaces bring their own browsers when needed.
+**Decided:** contextual **side pane** beside the active track workspace (not a strip tab) — tabs Library / Search / Session / Chat ([`side-pane.md`](side-pane.md)). Same open chrome for drums + loops (`panels.library`); pane stays open across workspace switch.
 
 ---
 

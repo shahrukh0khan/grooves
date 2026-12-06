@@ -14,6 +14,7 @@ import {
 } from 'iblokz-snabbdom-helpers';
 import { dispatch } from 'iblokz-state';
 import {
+  INPUT_GAIN_DB_DEFAULT,
   INPUT_GAIN_DB_MAX,
   INPUT_GAIN_DB_MIN,
   SETTINGS_TAB_AUDIO,
@@ -29,6 +30,7 @@ import {
   setMidiInputId,
   setMidiScheme,
 } from '../../state/midi';
+import { getLoopsTrack, setLoopsInput } from '../../state/loops';
 import { getScheme, retryAccess } from '../../services/midi';
 import {
   canToggleLoadMode,
@@ -38,6 +40,7 @@ import {
   writeStoredHmrUrl,
   DEFAULT_HMR_PORT,
 } from '../../util/load-mode';
+import inputLevel from '../components/input-level';
 
 const SETTINGS_TABS = [
   { id: SETTINGS_TAB_RECORDING, label: 'Recording' },
@@ -56,10 +59,37 @@ const placeholder = (title, blurb) =>
   div('.settings-pane-placeholder', [span('.settings-pane-blurb', blurb)]);
 
 const recordingPane = (state) => {
-  const gainDb = state.settings?.recording?.inputGainDb ?? 0;
+  const gainDb = state.settings?.recording?.inputGainDb ?? INPUT_GAIN_DB_DEFAULT;
+  const inputId = getLoopsTrack(state)?.loop?.inputId ?? 'default';
+  const devices = state.ui?.loops?.inputDevices ?? [];
   return div('.settings-pane.recording', [
-    label('.settings-field', [
-      span('.settings-field-label', 'Input gain'),
+    div('.settings-recording-input', [
+      span('.settings-recording-label', 'Input'),
+      select(
+        {
+          props: {
+            value: inputId,
+            'aria-label': 'Input source',
+          },
+          on: {
+            change: (ev) => dispatch(setLoopsInput(ev.target.value)),
+          },
+        },
+        [
+          option({ props: { value: 'default' } }, 'Default input'),
+          ...devices.map((d) =>
+            option(
+              { props: { value: d.deviceId } },
+              d.label || `Input ${d.deviceId.slice(0, 6)}`,
+            ),
+          ),
+        ],
+      ),
+      inputLevel('.settings-recording-level'),
+      div('.settings-recording-gain-row', [
+        span('.settings-recording-label', 'Gain'),
+        span('.settings-recording-gain-value', formatDb(gainDb)),
+      ]),
       input({
         props: {
           type: 'range',
@@ -71,7 +101,6 @@ const recordingPane = (state) => {
         },
         on: { input: (ev) => dispatch(setRecordingInputGainDb(Number(ev.target.value))) },
       }),
-      span('.settings-field-value', formatDb(gainDb)),
     ]),
   ]);
 };

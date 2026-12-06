@@ -23,6 +23,9 @@ importers:
       '@fontsource/open-sans':
         specifier: ^5.2.7
         version: 5.2.7
+      cc-icons:
+        specifier: github:cc-icons/cc-icons
+        version: https://codeload.github.com/cc-icons/cc-icons/tar.gz/7b8e50f9b9da9ee1d55d4237ca9298196d76e555
       flag-icon-css:
         specifier: ^4.1.7
         version: 4.1.7
@@ -924,6 +927,11 @@ packages:
 
   caniuse-lite@1.0.30001777:
     resolution: {integrity: sha512-tmN+fJxroPndC74efCdp12j+0rk0RHwV5Jwa1zWaFVyw2ZxAuPeG8ZgWC3Wz7uSjT3qMRQ5XHZ4COgQmsCMJAQ==}
+
+  cc-icons@https://codeload.github.com/cc-icons/cc-icons/tar.gz/7b8e50f9b9da9ee1d55d4237ca9298196d76e555:
+    resolution: {tarball: https://codeload.github.com/cc-icons/cc-icons/tar.gz/7b8e50f9b9da9ee1d55d4237ca9298196d76e555}
+    version: 1.2.1
+    engines: {node: '>=0.10.3'}
 
   chalk@4.1.2:
     resolution: {integrity: sha512-oKnbhFyRIXpUuez8iBMmyEa4nbj4IOQyuhc/wy9kY7/WVPcwIO9VA668Pu8RkO7+0G76SLROeyw9CpQ061i4mA==}
@@ -3000,6 +3008,8 @@ snapshots:
   callsites@3.1.0: {}
 
   caniuse-lite@1.0.30001777: {}
+
+  cc-icons@https://codeload.github.com/cc-icons/cc-icons/tar.gz/7b8e50f9b9da9ee1d55d4237ca9298196d76e555: {}
 
   chalk@4.1.2:
     dependencies:

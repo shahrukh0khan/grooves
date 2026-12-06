@@ -50,7 +50,7 @@ const ensureNode = (def, mixer) => {
       break;
     }
     case 'insert': {
-      const filter = createVcf({ type: 'lowpass', cutoff: 0.64, resonance: 0 });
+      const filter = createVcf({ type: 'lowpass', cutoff: 1, resonance: 0 });
       entry = { def, iblokz: filter, input: filter.through, output: filter.through };
       break;
     }
@@ -204,12 +204,12 @@ export const applyRouting = (
   rowParams,
   mixer,
   drumsChannel,
-  { reconnect = false, loopsTrack = null } = {},
+  { reconnect: _reconnect = false, loopsTrack = null } = {},
 ) => {
   ensureNodes(routing, mixer);
-  if (!wired || reconnect) {
-    wireEdges(routing);
-  }
+  // Always (re)wire — connect() is idempotent via try/catch, and row-count
+  // growth adds edges that must attach even when the graph was already wired.
+  wireEdges(routing);
   const loopSlots = loopsTrack?.loop?.slots;
   updateEdgeGains(routing, rowParams, drumsChannel, loopSlots);
   const rowCount = routing.nodes.filter(

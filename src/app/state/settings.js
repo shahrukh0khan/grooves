@@ -8,12 +8,14 @@ export const SETTINGS_TAB_SESSION = 'session';
 /** Input trim range (dB). 0 = unity (~⅓ on a linear −12…+24 slider). */
 export const INPUT_GAIN_DB_MIN = -12;
 export const INPUT_GAIN_DB_MAX = 24;
+/** Modest boost so quiet laptop / interface mics land near a usable take. */
+export const INPUT_GAIN_DB_DEFAULT = 6;
 
 export const initialSettings = () => ({
   tab: SETTINGS_TAB_RECORDING,
   recording: {
     /** Input trim in dB (0 = unity). */
-    inputGainDb: 0,
+    inputGainDb: INPUT_GAIN_DB_DEFAULT,
   },
 });
 

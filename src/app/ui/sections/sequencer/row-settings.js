@@ -101,7 +101,7 @@ export default (state) => {
         knob({
           label: 'Cutoff',
           value: params.vcf.cutoff,
-          defaultValue: 0.64,
+          defaultValue: 1,
           disabled: !hasSample,
           onChange: (v) => patchParam(['vcf', 'cutoff'], v),
         }),

@@ -16,6 +16,7 @@ A browser-based drum sequencer prototype built on the iBlokz stack (Snabbdom, Rx
 
 ```bash
 pnpm install
+cp .env.example .env   # set FS_TOKEN for FreeSound Search (Parcel inlines it)
 pnpm start
 ```
 
@@ -25,6 +26,8 @@ Open the URL Parcel prints (HTTPS on port **37852**). The dev server listens on 
 pnpm run build   # production build to dist/ (GitHub Pages /grooves/)
 pnpm run check   # Biome lint + format
 ```
+
+GitHub Pages and Android CI build with repo secret **`FS_TOKEN`** (same pattern as xAmplR). Add it under Settings → Secrets and variables → Actions if Search should work in those builds.
 
 ### Android (Capacitor)
 

@@ -4,6 +4,37 @@ export const getRowInputId = (row) => `row-${row}-in`;
 
 export const getLoopSlotInputId = (slot) => `loop-${slot}-in`;
 
+export const countRoutingRows = (routing) =>
+  (routing?.nodes ?? []).filter((n) => n.kind === 'row-in').length;
+
+export const countRoutingLoopSlots = (routing) =>
+  (routing?.nodes ?? []).filter((n) => n.kind === 'track-in' && n.slot != null).length;
+
+/** Rebuild the default graph to match live drums/loops sizes. */
+export const routingForTracks = (rowCount, loopSlotCount, fallbackRouting = null) =>
+  buildDefaultRouting(
+    Math.max(1, rowCount || 1),
+    Math.max(1, loopSlotCount || countRoutingLoopSlots(fallbackRouting) || 4),
+  );
+
+/**
+ * Derive routing from live track sizes (audio-routing-and-fx: prefer derive over
+ * a drift-prone stored graph; jam-station syncEffectsChain / updateConnections).
+ * Returns `state.routing` when already sized correctly.
+ */
+export const routingMatchingTracks = (state) => {
+  const rowCount = state?.tracks?.find((t) => t.type === 'sample-seq')?.rows?.length ?? 4;
+  const loopSlots = state?.tracks?.find((t) => t.type === 'loop')?.loop?.slots?.length ?? 4;
+  const routing = state?.routing;
+  if (
+    countRoutingRows(routing) === rowCount &&
+    countRoutingLoopSlots(routing) === loopSlots
+  ) {
+    return routing;
+  }
+  return routingForTracks(rowCount, loopSlots, routing);
+};
+
 export const buildDefaultRouting = (rows, loopSlots = 4) => {
   const nodes = [
     { id: 'master', kind: 'master' },

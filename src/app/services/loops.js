@@ -12,8 +12,11 @@ import {
   stopBarClicks,
   createInputStream,
   createRecorder,
-  decodeBlob,
+  decodeCapture,
   listInputDevices,
+  attachInputMonitor,
+  detachInputMonitor,
+  setInputMonitorGain,
   samples,
 } from './audio';
 import {
@@ -24,12 +27,14 @@ import {
 import { barSeconds } from '../util/transport-clock';
 import { slotPlaySchedule } from '../util/loop-record-schedule';
 import { slotPlaybackTiming } from '../util/loop-playback-timing';
+import { routingMatchingTracks } from '../util/routing';
 import {
   anySlotHasContent,
   getLoopsTrack,
   getLoopSlot,
   loopBufferKey,
   LOOPS_SLOT_COUNT,
+  LOOPS_SLOT_MAX,
   LOOPS_TRACK_ID,
   mapLoopSlots,
   patchLoopSlot,
@@ -44,6 +49,7 @@ import {
   slotSourceBpm,
 } from '../util/loop-tempo';
 import { dbToLinear } from '../util/gain';
+import { INPUT_GAIN_DB_DEFAULT } from '../state/settings';
 import { setTransportStartTime } from '../state/transport';
 import { WORKSPACE_LOOPS } from '../state/ui';
 
@@ -76,6 +82,9 @@ const syncInputDevices = () =>
     )
     .catch(() => {});
 
+const inputGainLinear = (state) =>
+  dbToLinear(state?.settings?.recording?.inputGainDb ?? INPUT_GAIN_DB_DEFAULT);
+
 const connectInput = async (
   deviceId = 'default',
   processMic = false,
@@ -89,17 +98,21 @@ const connectInput = async (
       inputProcessMic === processMic &&
       inputChannelsMode === channels
     ) {
+      attachInputMonitor(inputStream, inputGainLinear(state$Ref?.getValue()));
       return inputStream;
     }
     inputStream?.getTracks().forEach((t) => t.stop());
+    detachInputMonitor();
     inputStream = await createInputStream(deviceId, { processMic, channels });
     inputDeviceId = deviceId;
     inputProcessMic = processMic;
     inputChannelsMode = channels;
+    attachInputMonitor(inputStream, inputGainLinear(state$Ref?.getValue()));
     await syncInputDevices();
     return inputStream;
   } catch (err) {
     console.warn('loop input failed:', err);
+    detachInputMonitor();
     inputStream = null;
     inputDeviceId = null;
     inputProcessMic = null;
@@ -186,14 +199,15 @@ const startSlotPlayback = (state, slotIndex, atTime = context.currentTime) => {
 const finishRecording = async (
   state,
   slotIndex,
-  blob,
+  capture,
   fixedDuration = null,
   leadPadSeconds = 0,
   preRollSeconds = 0,
 ) => {
   const slotAtStart = getLoopSlot(state, slotIndex);
   try {
-    const raw = await decodeBlob(blob);
+    // PCM capture → AudioBuffer (no decode). Encoded blob → decodeAudioData (slow path).
+    const raw = await decodeCapture(capture);
     if (!raw?.length || !raw.sampleRate) {
       throw new Error('decoded recording is empty');
     }
@@ -213,6 +227,7 @@ const finishRecording = async (
       Number.isFinite(fixedDuration) && fixedDuration > 0
         ? fixedDuration
         : quantizeTargetSeconds(measured, bar);
+    // Trim first, arm play ASAP — pickup wrap is cheaper in-place and deferred a frame.
     const trimmed = trimPadBuffer(
       context,
       raw,
@@ -220,30 +235,31 @@ const finishRecording = async (
       leadPad,
       skipSeconds + preRoll,
     );
-    // Pickup before beat 1 → end of the last cycle (1..N bars).
-    const loopBuffer = wrapPreCyclePickup(context, trimmed, raw, {
-      skipSeconds,
-      preRollSeconds: preRoll,
-    });
-    // Prefer arm snapshot; fall back to fixedDuration (overdub always passes loop length).
     const isOverdub =
       slotAtStart?.process === 'overdub' ||
       (Number.isFinite(fixedDuration) && fixedDuration > 0 && (slotAtStart?.bufferKeys?.length ?? 0) > 0);
     const layerIndex = isOverdub ? (slotAtStart?.bufferKeys?.length ?? 0) : 0;
     const key = loopBufferKey(slotIndex, layerIndex);
-    samples.set(key, loopBuffer);
+    samples.set(key, trimmed);
     const recordBpm = transport?.bpm ?? DEFAULT_LOOP_SOURCE_BPM;
 
     let skipPlaybackStart = false;
     dispatch((s) => {
       const current = getLoopSlot(s, slotIndex);
-      // A newer arm (overdub/record) may have started while this take was decoding —
-      // merge buffers but don't clobber that arm or cancel its MediaRecorder via pairwise.
-      const liveArm =
-        current?.process === 'record' || current?.process === 'overdub'
-          ? current.process
-          : null;
-      skipPlaybackStart = liveArm != null && liveArm !== slotAtStart?.process;
+      // Only preserve a *newer* arm that started while this blob was decoding.
+      // Same record/overdub still armed (auto-stop) must transition to play —
+      // otherwise the ring stays blank/stuck and playback never re-arms cleanly.
+      const wasArmed =
+        slotAtStart?.process === 'record' || slotAtStart?.process === 'overdub';
+      const currentArmed =
+        current?.process === 'record' || current?.process === 'overdub';
+      const newerArm =
+        currentArmed &&
+        (!wasArmed ||
+          current.process !== slotAtStart.process ||
+          current.startedAt !== slotAtStart.startedAt);
+      const liveArm = newerArm ? current.process : null;
+      skipPlaybackStart = liveArm != null;
 
       const keys = [...(current?.bufferKeys ?? [])];
       let sourceBpms = [...(current?.sourceBpms ?? [])];
@@ -260,7 +276,7 @@ const finishRecording = async (
       const primaryBuffer = samples.get(keys[0]);
       const duration = primaryBuffer
         ? loopPlaybackDuration(primaryBuffer.duration, slotSourceBpm({ sourceBpms }, 0), s.transport)
-        : loopPlaybackDuration(loopBuffer.duration, recordBpm, s.transport);
+        : loopPlaybackDuration(trimmed.duration, recordBpm, s.transport);
 
       return patchLoopSlot(s, slotIndex, {
         bufferKeys: keys,
@@ -274,17 +290,34 @@ const finishRecording = async (
           : (slotAtStart?.startedAt ?? context.currentTime),
         countInAt: liveArm ? current.countInAt : null,
         countInSilent: liveArm ? current.countInSilent : false,
+        partialPlay: liveArm ? !!current.partialPlay : false,
         leadPadSeconds: 0,
       });
     });
 
-    if (skipPlaybackStart) return;
+    if (!skipPlaybackStart) {
+      const next = state$Ref?.getValue();
+      if (next) {
+        // Use currentTime so phaseAt(startedAt, …) joins the live session cycle —
+        // passing startedAt (in the past) forced phase 0 and started the buffer from the top.
+        startSlotPlayback(next, slotIndex, context.currentTime);
+      }
+    }
 
-    const next = state$Ref?.getValue();
-    if (next) {
-      // Use currentTime so phaseAt(startedAt, …) joins the live session cycle —
-      // passing startedAt (in the past) forced phase 0 and started the buffer from the top.
-      startSlotPlayback(next, slotIndex, context.currentTime);
+    // Merge pre-roll pickup after play is audible (in-place; then restart if still playing).
+    if (preRoll > 0) {
+      requestAnimationFrame(() => {
+        wrapPreCyclePickup(context, trimmed, raw, {
+          skipSeconds,
+          preRollSeconds: preRoll,
+        });
+        if (skipPlaybackStart) return;
+        const s = state$Ref?.getValue();
+        const slot = getLoopSlot(s, slotIndex);
+        if (slot?.process === 'play' && slotHasContent(slot)) {
+          startSlotPlayback(s, slotIndex, context.currentTime);
+        }
+      });
     }
   } catch (err) {
     console.warn('loop finishRecording failed:', err);
@@ -348,9 +381,7 @@ const beginRecording = async (state, slotIndex) => {
     if (!live || (live.process !== 'record' && live.process !== 'overdub')) return;
 
     const origin = live.startedAt ?? cycleOrigin;
-    const gain = dbToLinear(
-      (state$Ref?.getValue() ?? state).settings?.recording?.inputGainDb ?? 0,
-    );
+    const gain = inputGainLinear(state$Ref?.getValue() ?? state);
     const recorder = createRecorder(stream, { gain, channels });
     const now = context.currentTime;
     const waitForOrigin = origin != null && origin > now + 0.001;
@@ -411,16 +442,18 @@ const beginRecording = async (state, slotIndex) => {
       activeRecords.set(slotIndex, { recorder, timeoutId, autoStopId: 0 });
     }
 
-    recorder.stopped.then((blob) => {
+    recorder.stopped.then((capture) => {
       stopBarClicks();
       const pending = activeRecords.get(slotIndex);
       if (pending?.autoStopId) clearTimeout(pending.autoStopId);
       const discard = discardRecordings.has(slotIndex);
       discardRecordings.delete(slotIndex);
       activeRecords.delete(slotIndex);
-      if (discard || !blob?.size) return;
+      const emptyBlob = capture && !(capture instanceof AudioBuffer) && !capture.size;
+      const emptyBuf = capture instanceof AudioBuffer && capture.length <= 1;
+      if (discard || !capture || emptyBlob || emptyBuf) return;
       const fixed = overdubSeconds > 0 ? overdubSeconds : null;
-      finishRecording(state, slotIndex, blob, fixed, leadPadSeconds, preRollSeconds).catch(
+      finishRecording(state, slotIndex, capture, fixed, leadPadSeconds, preRollSeconds).catch(
         console.warn,
       );
     });
@@ -474,6 +507,9 @@ const handleProcessChange = (state, slotIndex, process) => {
       if (pending.autoStopId) clearTimeout(pending.autoStopId);
       discardRecordings.delete(slotIndex);
       pending.recorder.stop();
+      // Blob still decoding — finishRecording arms play + cycle when ready.
+      // beginPlay here raced an empty/stale buffer and left the ring blank.
+      return;
     }
     if (slotHasContent(getLoopSlot(state, slotIndex))) {
       beginPlay(state, slotIndex);
@@ -536,7 +572,7 @@ const clearLoopsTrackStopPending = () =>
   }));
 
 const stopAllSlots = () => {
-  for (let i = 0; i < LOOPS_SLOT_COUNT; i++) {
+  for (let i = 0; i < LOOPS_SLOT_MAX; i++) {
     cancelPendingRecord(i);
     stopSlotSources(i);
   }
@@ -551,9 +587,10 @@ export const start = ({ state$ }) => {
   state$Ref = state$;
 
   const initial = state$.getValue();
-  ensureNodes(initial.routing, initial.mixer);
+  const initialRouting = routingMatchingTracks(initial);
+  ensureNodes(initialRouting, initial.mixer);
   applyRouting(
-    initial.routing,
+    initialRouting,
     rowParamsMap(initial),
     initial.mixer,
     getDrumsTrack(initial)?.channel,
@@ -611,17 +648,33 @@ export const start = ({ state$ }) => {
 
   subs.push(
     state$
+      .pipe(
+        map((s) => s.settings?.recording?.inputGainDb ?? INPUT_GAIN_DB_DEFAULT),
+        distinctUntilChanged(),
+      )
+      .subscribe((gainDb) => {
+        setInputMonitorGain(dbToLinear(gainDb));
+      }),
+  );
+
+  subs.push(
+    state$
       .pipe(distinctUntilChanged((a, b) => a.tracks === b.tracks && a.routing === b.routing))
       .subscribe((state) => {
         const loopsTrack = getLoopsTrack(state);
         syncPartLoopsMixer(loopsTrack?.channel);
-        applyRouting(state.routing, rowParamsMap(state), state.mixer, getDrumsTrack(state)?.channel, {
-          loopsTrack,
-        });
+        applyRouting(
+          routingMatchingTracks(state),
+          rowParamsMap(state),
+          state.mixer,
+          getDrumsTrack(state)?.channel,
+          { loopsTrack },
+        );
       }),
   );
 
-  for (let i = 0; i < LOOPS_SLOT_COUNT; i++) {
+  // Watch up to MAX so ghost “+” slots get process/hot-swap handlers without restart.
+  for (let i = 0; i < LOOPS_SLOT_MAX; i++) {
     const slotIndex = i;
     subs.push(
       state$
@@ -726,7 +779,8 @@ export const start = ({ state$ }) => {
               ),
             }
           : state;
-        for (let i = 0; i < LOOPS_SLOT_COUNT; i++) {
+        const slotN = getLoopsTrack(s)?.loop?.slots?.length ?? LOOPS_SLOT_COUNT;
+        for (let i = 0; i < slotN; i++) {
           const slot = getLoopSlot(s, i);
           if (slot?.process === 'play' && slotHasContent(slot)) {
             startSlotPlayback(s, i, context.currentTime);
@@ -737,10 +791,12 @@ export const start = ({ state$ }) => {
 
   onStop = () => {
     stopAllSlots();
+    detachInputMonitor();
     inputStream?.getTracks().forEach((t) => t.stop());
     inputStream = null;
     inputDeviceId = null;
     inputProcessMic = null;
+    inputChannelsMode = null;
     state$Ref = null;
     if (typeof navigator !== 'undefined' && navigator.mediaDevices) {
       navigator.mediaDevices.removeEventListener('devicechange', syncInputDevices);

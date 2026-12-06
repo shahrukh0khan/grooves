@@ -121,28 +121,28 @@ tracks:
     slots:
       - id: slot-0
         name: Slot 1
-        inserts: { vcf: { cutoff: 0.64, resonance: 0 } }
+        inserts: { vcf: { cutoff: 1, resonance: 0 } }
         sends: { reverb: 0, delay: 0 }
         volume: 0.85
         muted: false
 
       - id: slot-1
         name: Slot 2
-        inserts: { vcf: { cutoff: 0.64, resonance: 0 } }
+        inserts: { vcf: { cutoff: 1, resonance: 0 } }
         sends: { reverb: 0, delay: 0 }
         volume: 0.85
         muted: false
 
       - id: slot-2
         name: Slot 3
-        inserts: { vcf: { cutoff: 0.64, resonance: 0 } }
+        inserts: { vcf: { cutoff: 1, resonance: 0 } }
         sends: { reverb: 0, delay: 0 }
         volume: 0.85
         muted: false
 
       - id: slot-3
         name: Slot 4
-        inserts: { vcf: { cutoff: 0.64, resonance: 0 } }
+        inserts: { vcf: { cutoff: 1, resonance: 0 } }
         sends: { reverb: 0, delay: 0 }
         volume: 0.85
         muted: false
@@ -216,12 +216,18 @@ mixer:
       time: 0.375
       feedback: 0.35
 
+settings:
+  recording:
+    inputGainDb: 6
+
 # Layout (optional in project file; not DAW Structure)
 ui:
   activeWorkspace: drums
   workspacesStripOpen: true
   library:
     path: [library, loops, basic_loops]
+  sidePane:
+    tab: library
   drums:
     selectedRow: null
     currentBar: 0

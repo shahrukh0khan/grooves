@@ -19,12 +19,24 @@
       flex-direction: row;
       flex-wrap: nowrap;
       gap: var(--seq-step-gap);
-      > button {
+
+      .row-select-field,
+      &.ghost-add > button {
         @include btn-toggle;
+        box-sizing: border-box;
         white-space: nowrap;
         width: 17em;
         font-size: 0.6em;
         padding: 0;
+      }
+
+      .row-select-field {
+        position: relative;
+        flex: 0 0 auto;
+        // Stretch with the row (same as the old label button) and center label text.
+        display: flex;
+        align-items: center;
+        justify-content: center;
 
         &.assigned:not(.active) {
           border: 1px solid var(--app-btn-secondary-border);
@@ -45,6 +57,81 @@
           box-shadow:
             -2px 0 0 0 color-mix(in srgb, var(--app-btn-primary-bg) 45%, transparent),
             2px 0 0 0 color-mix(in srgb, var(--app-text) 45%, transparent);
+        }
+
+        &.delete-armed {
+          // Unselected background; danger border + label only. Opacity like .active.
+          opacity: 1;
+          box-shadow: none;
+          background: var(--app-btn-secondary-bg);
+          border: 1px solid var(--app-danger);
+          color: var(--app-danger);
+
+          > .row-select {
+            opacity: 1;
+            color: inherit;
+          }
+        }
+
+        > .row-select {
+          display: block;
+          width: 100%;
+          margin: 0;
+          padding: 0;
+          border: none;
+          border-radius: 0;
+          background: transparent;
+          box-shadow: none;
+          font: inherit;
+          font-size: 1em;
+          color: inherit;
+          text-shadow: inherit;
+          text-align: center;
+          overflow: hidden;
+          text-overflow: ellipsis;
+          white-space: nowrap;
+          cursor: pointer;
+          transform: none;
+
+          &:hover,
+          &:active {
+            transform: none;
+            background: transparent;
+            box-shadow: none;
+          }
+        }
+
+        .row-delete {
+          position: absolute;
+          right: 0.85em;
+          top: 50%;
+          transform: translateY(-50%);
+          box-sizing: border-box;
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          width: 1.75em;
+          height: 1.75em;
+          margin: 0;
+          padding: 0;
+          border: none;
+          border-radius: 0;
+          background: transparent;
+          color: var(--app-danger);
+          font-size: 1em;
+          line-height: 1;
+          text-shadow: none;
+          cursor: pointer;
+          box-shadow: none;
+
+          .fa {
+            font-size: 1.15em;
+          }
+
+          &:hover {
+            color: var(--app-danger-hover);
+            background: transparent;
+          }
         }
       }
 
@@ -85,6 +172,29 @@
           box-shadow: 0 0 0 2px var(--app-btn-primary-text);
           @supports (color: color-mix(in srgb, white 50%, black)) {
             box-shadow: 0 0 0 2px color-mix(in srgb, var(--app-btn-primary-text) 70%, transparent);
+          }
+        }
+      }
+
+      &.ghost-add {
+        // Dashed pill = the button; "+" = its content (flex-centered).
+        > button {
+          box-sizing: border-box;
+          line-height: calc(var(--seq-step-font) * 2.75);
+          padding: 0;
+          // Bigger than label 0.6em; width kept to label (17em @ 0.6em).
+          font-size: 1em;
+          width: calc(17 * 0.6em);
+          font-weight: 700;
+          text-shadow: none;
+          opacity: 0.2;
+          border-style: dashed;
+          color: var(--app-text-muted);
+
+          &:hover {
+            opacity: 0.4;
+            color: var(--app-text);
+            transform: none;
           }
         }
       }

@@ -28,7 +28,7 @@ Reference apps and what Grooves might take from each. Status: **done** · **part
 |------|-------|--------|
 | Anchor-and-derive transport (`startTime`, cycle math) | `sequencer.js` uses `cycleTiming`, `scheduleCycle`, RAF lookahead | **done** |
 | `projection()` / schedule-ahead pattern | Simpler variant inlined in sequencer service | **partial** |
-| Re-anchor on BPM change while playing | jam-station scheduling doc covers edge cases | **planned** |
+| Re-anchor on BPM change while playing | jam-station scheduling doc covers edge cases | **done** — remount + cancel; stopped BPM clears stale `startTime` |
 | Tap tempo | UI + state hook | **planned** |
 | Rhythm traditions / compound meters | Probably out of scope for drum machine MVP | **reference only** |
 
@@ -67,7 +67,7 @@ Reference apps and what Grooves might take from each. Status: **done** · **part
 | Sample load & decode pipeline | Buffer cache, keyed samples | **partial** |
 | Waveform display & crop/edit | WaveSurfer preview only; no crop yet | **partial** |
 | 16-pad MPC layout / live trigger | Alternative performance UI | **planned** |
-| Freesound / Audio Commons search | API integration, attribution | **planned** |
+| Freesound / Audio Commons search | API integration, attribution | **in Grooves side pane** (search + preview + assign MVP; attribution store TBD) — xAmplR still reference |
 | Mic record → sample | xAmplR core feature | **planned** |
 | Per-sample effects (VCF, reverb) | Could become per-track FX | **planned** |
 | MIDI pad triggering | | **MVP in** — drum one-shots via controller input |

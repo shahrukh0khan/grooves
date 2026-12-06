@@ -92,9 +92,31 @@ export const ensureLibrarySection = (library, section) => {
   };
 };
 
+/** Preferred first-open kit per section (falls back to first key in the tree). */
+const PREFERRED_KIT = {
+  [SAMPLES_SECTION]: 'basic_drum_kit',
+  [LOOPS_SECTION]: 'basic_loops',
+};
+
+/**
+ * Default kit folder for an empty row/slot when the library first opens a section.
+ * Prefers the shipped starter kit when present; otherwise first kit name.
+ */
+export const defaultKitForSection = (kits, section) => {
+  const preferred = PREFERRED_KIT[section];
+  const node = kits?.[section];
+  if (node != null && typeof node === 'object' && !Array.isArray(node)) {
+    const keys = Object.keys(node);
+    if (preferred && keys.includes(preferred)) return preferred;
+    if (keys.length) return keys.slice().sort()[0];
+  }
+  return preferred ?? null;
+};
+
 /**
  * Point the library at an assignment's kit + sample when present.
- * No assignment → stay sticky under `section`, clear selectedSample.
+ * No assignment → stay sticky if already inside a kit under `section`;
+ * otherwise open the section's default kit folder (first open / section root).
  */
 export const libraryForAssignment = (library, section, assignment = null) => {
   const kit = assignment?.kit;
@@ -106,8 +128,20 @@ export const libraryForAssignment = (library, section, assignment = null) => {
       selectedSample: sample,
     };
   }
+
+  const path = library?.path ?? ['library'];
+  // Already browsing a kit in this section — keep sticky path, clear selection.
+  if (pathSection(path) === section && pathKit(path)) {
+    return {
+      ...library,
+      selectedSample: null,
+    };
+  }
+
+  const defaultKit = defaultKitForSection(library?.kits, section);
   return {
-    ...ensureLibrarySection(library, section),
+    ...library,
+    path: defaultKit ? ['library', section, defaultKit] : ['library', section],
     selectedSample: null,
   };
 };

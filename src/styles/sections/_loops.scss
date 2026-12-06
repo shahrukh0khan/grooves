@@ -2,6 +2,8 @@
 // Scoped to main.loops-main so strip previews (no .workspace.loops) still style.
 
 .loops-main {
+  --loop-slot-size: 6.5em;
+
   .loop-slots {
     display: flex;
     flex-flow: row wrap;
@@ -19,11 +21,34 @@
     width: 8em;
   }
 
-  .loop-slot-select {
+  // Ghost = dashed Slot N label; same row/height, width ⅓ — column hugs the button.
+  .loop-slot.ghost-add {
+    width: calc(8em / 3);
+    padding-left: 0;
+    padding-right: 0;
+
+    .loop-slot-select.loop-slot-add {
+      width: 100%;
+      border-style: dashed;
+      font-weight: 700;
+      text-shadow: none;
+      opacity: 0.2;
+      color: var(--app-text-muted);
+
+      &:hover {
+        opacity: 0.4;
+        color: var(--app-text);
+        transform: none;
+      }
+    }
+  }
+
+  // Slot label chrome (field wrap or ghost + button).
+  .loop-slot-select-field,
+  .loop-slot-select.loop-slot-add {
     @include btn-toggle;
     width: 100%;
     font-size: 0.6em;
-    padding: 0.35em 0.5em;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -60,8 +85,96 @@
     }
   }
 
+  // Label field: same chrome/padding as before; delete overlays inset.
+  .loop-slot-select-field {
+    position: relative;
+    box-sizing: border-box;
+    padding: 0.35em 0.5em;
+    text-align: center;
+
+    &.delete-armed {
+      // Unselected background; danger border + label only. Opacity like .active.
+      opacity: 1;
+      box-shadow: none;
+      background: var(--app-btn-secondary-bg);
+      border: 1px solid var(--app-danger);
+      color: var(--app-danger);
+
+      > .loop-slot-select {
+        opacity: 1;
+        color: inherit;
+      }
+    }
+
+    > .loop-slot-select {
+      display: block;
+      width: 100%;
+      margin: 0;
+      padding: 0;
+      border: none;
+      border-radius: 0;
+      background: transparent;
+      box-shadow: none;
+      font: inherit;
+      font-size: 1em;
+      color: inherit;
+      text-shadow: inherit;
+      text-align: center;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      cursor: pointer;
+      opacity: 1;
+      transform: none;
+
+      &:hover,
+      &:active {
+        transform: none;
+        background: transparent;
+        box-shadow: none;
+      }
+    }
+
+    .loop-slot-delete {
+      position: absolute;
+      right: 0.25em;
+      top: 50%;
+      transform: translateY(-50%);
+      box-sizing: border-box;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 1.75em;
+      height: 1.75em;
+      margin: 0;
+      padding: 0;
+      border: none;
+      border-radius: 0;
+      background: transparent;
+      color: var(--app-danger);
+      font-size: 1em;
+      line-height: 1;
+      text-shadow: none;
+      cursor: pointer;
+      box-shadow: none;
+
+      .fa {
+        font-size: 1.15em;
+      }
+
+      &:hover {
+        color: var(--app-danger-hover);
+        background: transparent;
+      }
+    }
+  }
+
+  .loop-slot-select.loop-slot-add {
+    padding: 0.35em 0.5em;
+  }
+
   button.play-rec {
-    --size: 6.5em;
+    --size: var(--loop-slot-size);
     --fg: var(--app-text-muted, #777);
     --bg: var(--app-surface, #fff);
     --pgPercentage: 0;
@@ -153,16 +266,41 @@
     box-shadow: 0 0 0 2px color-mix(in srgb, #a8b8c8 55%, transparent);
   }
 
+  .loops-header .loops-input-group {
+    --loops-input-width: 15em;
+    --loops-input-gap: 0.45em;
+    display: inline-flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: var(--loops-input-gap);
+    width: var(--loops-input-width);
+    min-width: var(--loops-input-width);
+    max-width: var(--loops-input-width);
+    box-sizing: border-box;
+    vertical-align: middle;
+    overflow: visible;
+
+    > .dropdown.loops-input,
+    > .loops-input-gain,
+    > .loops-input-level {
+      width: 100%;
+      min-width: 0;
+      max-width: none;
+      box-sizing: border-box;
+      margin-left: 0;
+      margin-right: 0;
+      padding-left: 0;
+      padding-right: 0;
+    }
+  }
+
   .loops-header .dropdown.loops-input {
     @include input-field(sm);
-    font-size: 0.72em;
-    display: inline-flex;
+    font-size: 0.58em;
+    display: flex;
     align-items: stretch;
     padding: 0;
-    min-width: 12em;
-    max-width: 18em;
     text-decoration: none;
-    vertical-align: middle;
     cursor: pointer;
 
     .handle {
@@ -190,6 +328,76 @@
 
     &:hover {
       border-color: var(--app-border);
+    }
+  }
+
+  .loops-header .loops-input-level {
+    .input-level-track {
+      height: 0.45em;
+    }
+  }
+
+  .loops-header .loops-input-gain {
+    display: flex;
+    align-items: center;
+    height: 1.25em;
+    margin-top: -0.2em; // sit a bit closer under the meter
+    line-height: 0;
+    overflow: visible;
+    // Don't inherit header `label` muted text-shadow chrome.
+    text-shadow: none;
+    color: inherit;
+
+    input[type='range'] {
+      // Header styles `@include input-field` on all inputs — strip that chrome.
+      display: block;
+      width: 100%;
+      max-width: none;
+      height: 100%;
+      margin: 0;
+      padding: 0;
+      border: 0;
+      border-radius: 0;
+      background: transparent;
+      box-shadow: none;
+      outline: none;
+      accent-color: var(--app-btn-primary-bg);
+      cursor: pointer;
+      appearance: none;
+      -webkit-appearance: none;
+
+      &::-webkit-slider-runnable-track {
+        height: 0.35em;
+        border-radius: 999px;
+        background: color-mix(in srgb, var(--app-text-muted, #777) 22%, transparent);
+      }
+
+      &::-moz-range-track {
+        height: 0.35em;
+        border-radius: 999px;
+        background: color-mix(in srgb, var(--app-text-muted, #777) 22%, transparent);
+      }
+
+      &::-webkit-slider-thumb {
+        -webkit-appearance: none;
+        appearance: none;
+        width: 0.85em;
+        height: 0.85em;
+        margin-top: -0.25em;
+        border-radius: 50%;
+        border: 0;
+        background: var(--app-btn-primary-bg, #6a8);
+        box-shadow: none;
+      }
+
+      &::-moz-range-thumb {
+        width: 0.85em;
+        height: 0.85em;
+        border-radius: 50%;
+        border: 0;
+        background: var(--app-btn-primary-bg, #6a8);
+        box-shadow: none;
+      }
     }
   }
 }

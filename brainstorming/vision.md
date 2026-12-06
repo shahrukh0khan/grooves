@@ -59,7 +59,7 @@ Exact scope stays open — the table is a brainstorm, not a commitment.
 ## Open questions
 
 - ~~**Identity:** drum machine only, or “groovebox” with melodic/loop tracks eventually?~~ → see [`track-model.md`](track-model.md) — multi-type tracks, step-by-step
-- **Library:** stay zip-kit local only, or add Freesound/API browse (xAmplR)?
+- ~~**Library:** stay zip-kit local only, or add Freesound/API browse (xAmplR)?~~ → side pane tabs ([`side-pane.md`](side-pane.md)): Library + FreeSound (+ Session, Chat stub)
 - **Performance surface:** sequencer grid only, or optional pad bank for live hits?
 - **Mobile:** touch-first sequencer (jam-station roadmap) — how early?
 - **Relationship to jam-station:** does Grooves eventually merge back, or stay a focused sibling?

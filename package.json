@@ -1,10 +1,10 @@
 {
   "name": "grooves",
-  "version": "0.8.0",
+  "version": "0.12.0",
   "description": "",
   "source": "src/index.pug",
   "scripts": {
-    "start": "parcel serve --host 0.0.0.0 --port 37852 --https --watch-ignore package.json pnpm-lock.yaml",
+    "start": "parcel serve --host 0.0.0.0 --port 37852 --https --watch-ignore package.json,pnpm-lock.yaml",
     "start:local": "parcel serve src/index.pug --host localhost --port 37852",
     "start:android": "./bin/start.sh --android",
     "build": "parcel build --public-url /grooves/",
@@ -42,6 +42,7 @@
     "@capacitor/core": "^6.0.0",
     "@fontsource/fira-code": "^5.2.7",
     "@fontsource/open-sans": "^5.2.7",
+    "cc-icons": "github:cc-icons/cc-icons",
     "flag-icon-css": "^4.1.7",
     "font-awesome": "4.7.0",
     "iblokz-audio": "^0.1.0",

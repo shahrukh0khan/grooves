@@ -27,5 +27,12 @@ export {
   createInputStream,
   createRecorder,
   decodeBlob,
+  decodeCapture,
 } from './recording';
+export {
+  attachInputMonitor,
+  detachInputMonitor,
+  setInputMonitorGain,
+  getInputLevel,
+} from './input-monitor';
 export { scheduleBarClicks, scheduleBeatClicks, stopBarClicks } from './click';

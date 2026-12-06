@@ -1,8 +1,8 @@
 # Loop recording capture quality
 
 **Date:** 2026-11-01  
-**Status:** Implemented (constraints + bitrate + UI toggle); PCM path deferred  
-**Related:** [`loops.md`](loops.md), `services/audio/recording.js`, `state/loops.js` (`processMic`)
+**Status:** Implemented (constraints + bitrate + UI toggle + ScriptProcessor PCM); AudioWorklet PCM still future  
+**Related:** [`loops.md`](loops.md), `services/audio/recording.js`, `services/audio/input-monitor.js`, `state/loops.js` (`processMic`), `state/settings.js` (`inputGainDb`)
 
 ---
 
@@ -25,12 +25,20 @@ On some Macs, loop takes sounded processed — pumping, watery/gated texture, mu
 
 Headphones + OS mic mode **Standard / Wide Spectrum** remain recommended; constraints are best-effort (UAs may ignore flags).
 
-## Later (not this slice)
+## PCM capture (implemented)
 
-**PCM capture** via `MediaStreamSource` → `AudioWorklet` into an `AudioBuffer`, skipping MediaRecorder entirely — better fidelity and clearer latency for a music app. Same finish/quantize pipeline afterward.
+Prefer **PCM** via `MediaStreamSource` → ScriptProcessor → `AudioBuffer` (no MediaRecorder encode/decode lag after stop). MediaRecorder remains the fallback. Same finish/quantize pipeline afterward.
+
+**Still later:** AudioWorklet PCM (replace deprecated ScriptProcessor); optional manual latency trim (Settings → Audio).
+
+## Input trim & meter
+
+- Default `settings.recording.inputGainDb` = **+6 dB** (unity = 0).
+- Live post-trim level meter under input source (loops header + Settings → Recording).
+- Record compensation still uses monitor latency only (`baseLatency + outputLatency`) — residual input-path lag possible until a user trim exists.
 
 ## Quick checks
 
 - Artifacts gone with raw + headphones → browser DSP was the main culprit.
-- Still mushy → try higher bitrate / PCM path; confirm OS Voice Isolation is off.
+- Still mushy → confirm OS Voice Isolation is off; try higher bitrate / Worklet PCM later.
 - Toggle **filter** (process mic) on if a quiet built-in mic needs AGC for speech-like takes.

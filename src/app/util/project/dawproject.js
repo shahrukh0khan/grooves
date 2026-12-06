@@ -67,7 +67,7 @@ const realParam = (nextId, name, { value, min, max, unit }) =>
 
 /** Approximate VCF as a single lowPass Equalizer band. */
 const equalizerFromVcfXml = (nextId, vcf = {}) => {
-  const freq = cutoffToHz(vcf.cutoff ?? 0.64);
+  const freq = cutoffToHz(vcf.cutoff ?? 1);
   const q = resonanceToQ(vcf.resonance ?? 0);
   const eqId = nextId();
   const enabledId = nextId();

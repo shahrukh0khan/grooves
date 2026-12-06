@@ -165,6 +165,9 @@ const runScheduling = (state) => {
   const { cycle, duration } = audioCycleTiming(state);
 
   if (latestCycle === -1) {
+    // Cold arm can race (RAF vs resume().then) — clear any grid already queued
+    // so we never stack two pattern sets for a cycle.
+    cancelScheduledAfter(context.currentTime);
     const c = Math.max(0, cycle);
     scheduleCycle(state, c);
     if (drumsUi(state).cuedBar == null) {
@@ -308,13 +311,15 @@ const stopImmediately = () => {
 
 const reset = stopImmediately;
 
+/** Ensure a usable session anchor; returns the startTime scheduling must use (sync). */
 const anchorTransportStart = (state) => {
   const now = context.currentTime;
   const loop = getActiveLoopCycle(state);
   barAtCycle0 = drumsUi(state).currentBar ?? 0;
 
   if (loop) {
-    patchStartTime(transportStartFromLoopPhase(loop.startedAt, now));
+    const start = transportStartFromLoopPhase(loop.startedAt, now);
+    patchStartTime(start);
     const bar = barSeconds(state.transport);
     const nextBar = nextLoopBarTime(state.transport, loop.startedAt, loop.duration, now);
     const remaining = Math.max(0, nextBar - now);
@@ -323,12 +328,14 @@ const anchorTransportStart = (state) => {
     const nearStart = bar > 0 && intoBar <= bar * CYCLE_EDGE;
     if (!nearEnd && !nearStart && remaining > 0.001) fadePartDrumsIn(now, nextBar, 1);
     else setPartDrumsGain(1);
-    return;
+    return start;
   }
   setPartDrumsGain(1);
   const existing = sessionStartTime(state);
-  if (existing > now + 0.001) return;
-  patchStartTime(nextTransportStart(now));
+  if (existing > now + 0.001) return existing;
+  const start = nextTransportStart(now);
+  patchStartTime(start);
+  return start;
 };
 
 const remountCyclePreservingPlayhead = (prev, next) => {
@@ -336,7 +343,6 @@ const remountCyclePreservingPlayhead = (prev, next) => {
   const oldStart = sessionStartTime(prev);
   const oldDuration = cycleDuration(prev);
   const oldDt = transportStepTime(prev);
-  const oldSteps = Math.max(1, stepCount(prev));
   const oldCycle = oldDuration > 0 ? Math.floor((now - oldStart) / oldDuration) : 0;
   const playBar = barForCycle(prev, Math.max(0, oldCycle));
 
@@ -344,22 +350,33 @@ const remountCyclePreservingPlayhead = (prev, next) => {
   if (oldStart && oldDuration > 0) {
     elapsed = (((now - oldStart) % oldDuration) + oldDuration) % oldDuration;
   }
-  const oldStepFloat = elapsed / oldDt;
+  const oldStepFloat = oldDt > 0 ? elapsed / oldDt : 0;
   const mappedStep = Math.min(
     Math.max(0, Math.floor(oldStepFloat)),
     Math.max(1, stepCount(next)) - 1,
   );
   const frac = oldStepFloat - Math.floor(oldStepFloat);
   const newElapsed = (mappedStep + frac) * transportStepTime(next);
+  const newStart = now - newElapsed;
 
   barAtCycle0 = Math.min(playBar, Math.max(1, barCount(next)) - 1);
+  // Drop every future hit from the old tempo grid — partial cutoff left stragglers.
   cancelScheduledAfter(now);
-  patchStartTime(now - newElapsed);
+  patchStartTime(newStart);
   latestCycle = -1;
   clearCueArm();
   cueUiHoldStep = null;
   if (drumsUi(next).cuedBar != null) dispatch(clearCuedBar);
-  transportTick(state$Ref?.getValue() ?? next);
+  // Don't wait for state$ — patchStartTime is async and scheduling with the old
+  // startTime + new BPM stacked a second grid for a cycle or two.
+  const nextWithStart = {
+    ...next,
+    transport: {
+      ...next.transport,
+      startTime: newStart,
+    },
+  };
+  transportTick(nextWithStart);
 };
 
 const drumsTransport = (state) =>
@@ -404,9 +421,19 @@ export const start = ({ state$ }) => {
 
         if (drums.playing) {
           resume().then(() => {
-            anchorTransportStart(state$Ref.getValue());
+            const s = state$Ref.getValue();
+            // Drop anything RAF already queued on the playing transition.
+            cancelAllScheduled();
+            const startTime = anchorTransportStart(s);
             latestCycle = -1;
-            transportTick(state$Ref.getValue());
+            // Schedule against the anchor we just chose — don't wait for state$.
+            transportTick({
+              ...s,
+              transport: {
+                ...s.transport,
+                startTime,
+              },
+            });
           });
         } else {
           pauseGracefully(state);
@@ -417,11 +444,20 @@ export const start = ({ state$ }) => {
   subs.push(
     state$
       .pipe(
-        filter((s) => isTrackScheduling(s, DRUMS_TRACK_ID)),
         pairwise(),
         filter(([prev, next]) => !transportChanged(prev, next)),
       )
-      .subscribe(([prev, next]) => remountCyclePreservingPlayhead(prev, next)),
+      .subscribe(([prev, next]) => {
+        if (isTrackScheduling(next, DRUMS_TRACK_ID)) {
+          remountCyclePreservingPlayhead(prev, next);
+          return;
+        }
+        // Stopped/paused: drop the stale grid anchor so the next play cold-starts
+        // cleanly (old startTime + new BPM was a second overlapping pattern).
+        if ((next.transport?.startTime ?? 0) > 0) {
+          patchStartTime(0);
+        }
+      }),
   );
 
   subs.push(

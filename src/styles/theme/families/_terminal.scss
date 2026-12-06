@@ -35,6 +35,8 @@ $terminal-dark: map-merge($terminal-shared, (
   arrow-shadow: #1a1a1a,
   control-border-formed: "rgba(102, 102, 102, 0.5)",
   control-bg-formed: "rgba(54, 54, 54, 0.9)",
+  danger: #ff5555,
+  danger-hover: #ff7777,
 ));
 
 $terminal-light: map-merge($terminal-shared, (
@@ -61,4 +63,6 @@ $terminal-light: map-merge($terminal-shared, (
   arrow-shadow: #cccccc,
   control-border-formed: "rgba(136, 136, 136, 0.4)",
   control-bg-formed: "rgba(245, 245, 245, 0.9)",
+  danger: #cc3333,
+  danger-hover: #dd4444,
 ));

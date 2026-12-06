@@ -7,6 +7,65 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.12.0] - 2026-12-05
+
+### Added
+
+- Ghost “+” to add a sequencer row (shorter dashed label) or a loop slot (⅓-width dashed Slot label, max 8)
+- Hold row/slot label ~450ms to reveal inset delete (ide / measures-strip); tap trash to remove (min 1)
+- Theme `danger` / `danger-hover` tokens for delete affordances
+
+### Fixed
+
+- Clearing a loop slot also clears its kit/sample label
+
+## [0.11.0] - 2026-12-05
+
+### Added
+
+- CI: pass `FS_TOKEN` secret into GitHub Pages and Android Parcel builds (xAmplR-style)
+
+### Changed
+
+- Workspace fill scale max 1.4 (was 1.2)
+- Side pane open width 17em (was 14em)
+- Settings → Recording: stacked input / meter / gain layout
+
+## [0.10.0] - 2026-12-05
+
+### Added
+
+- Chat side pane: expandable composer (ide commit-box style) pinned to the bottom of workspace height
+
+### Changed
+
+- Empty row/slot library open jumps into the default kit folder (`basic_drum_kit` / `basic_loops`) instead of the section root
+
+### Fixed
+
+- Side-pane preview play/stop no longer selects or dblclick-assigns the sample/loop row
+
+## [0.9.0] - 2026-12-05
+
+### Added
+
+- Side pane tabs: Library / Search (FreeSound) / Session / Chat — FreeSound search + preview + dblclick assign; Session browser over tracks + media
+- Loop PCM capture (ScriptProcessor → `AudioBuffer`, MediaRecorder fallback) for faster post-stop arming
+- Input level meter under source (loops header + Settings → Recording); default input gain +6 dB; input source in Recording settings
+- FreeSound token via `.env` / Parcel (`FS_TOKEN`; `.env` gitignored, `.env.example` shipped)
+
+### Fixed
+
+- Drums rows beyond the initial routing size (and mismatched loop slot counts) silent — derive/heal routing from live tracks and rewire edges
+- Sequencer double-pattern after stop → change BPM → play (and mid-play BPM remount stacking an old grid)
+- Loop finish: defer pickup wrap; don’t race play on a stale buffer; treat same-arm auto-stop as a play transition
+
+### Changed
+
+- Default loop/insert VCF cutoff open (`1`, was `0.64`)
+- Workspace fit: boot retries after first paint; scale max 1.2
+- Parcel `--watch-ignore` comma-separated (`package.json` start + `bin/start.sh`)
+
 ## [0.8.0] - 2026-12-05
 
 ### Added

@@ -35,6 +35,8 @@ $studio-dark: map-merge($studio-shared, (
   arrow-shadow: #252525,
   control-border-formed: "rgba(85, 85, 85, 0.6)",
   control-bg-formed: "rgba(46, 46, 46, 0.85)",
+  danger: #e06c75,
+  danger-hover: #f07880,
 ));
 
 $studio-light: map-merge($studio-shared, (
@@ -61,4 +63,6 @@ $studio-light: map-merge($studio-shared, (
   arrow-shadow: #cccccc,
   control-border-formed: "rgba(204, 204, 204, 0.8)",
   control-bg-formed: "rgba(245, 245, 245, 0.95)",
+  danger: #d73a49,
+  danger-hover: #e24a58,
 ));

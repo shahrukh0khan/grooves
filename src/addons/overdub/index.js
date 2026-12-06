@@ -4,8 +4,7 @@
  * renders nothing but its header button, so Grooves looks as upstream.
  */
 import { a, button, div, i, span } from 'iblokz-snabbdom-helpers';
-import { addSlot, initialBand, setPopoutRenderer, start, stop, toggleEnabled } from './service';
-import { LOOPS_SLOT_COUNT, visibleLoopSlotCount } from '../../app/state/loops';
+import { initialBand, setPopoutRenderer, start, stop, toggleEnabled } from './service';
 import overdubWindow, { slotRegen } from './window';
 import { isLoopsWorkspace } from '../../app/state/ui';
 
@@ -48,20 +47,6 @@ export default {
     if (!b.enabled || b.view === 'popout') return null; // popped out: Grooves gets its full width
     if (!isLoopsWorkspace(state)) return null; // docked or maximised only beside the loops
     return div('.overdub-side', { class: { max: b.view === 'max' } }, [overdubWindow(state)]);
-  },
-  /** + after the last slot (more slots for AI layers). */
-  stripExtra: (state) => {
-    if (!band(state).enabled || visibleLoopSlotCount(state) >= LOOPS_SLOT_COUNT) return null;
-    return div('.overdub-add-slot', [
-      button(
-        '.overdub-add-slot-btn',
-        {
-          props: { type: 'button', title: 'Add a loop slot', 'aria-label': 'Add a loop slot' },
-          on: { click: addSlot },
-        },
-        [i('.fa.fa-plus')],
-      ),
-    ]);
   },
   /** ↻ under each AI slot. */
   slotExtra: (state, index) => (band(state).enabled ? slotRegen(state, index) : null),

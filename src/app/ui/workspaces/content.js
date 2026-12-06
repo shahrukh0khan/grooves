@@ -11,6 +11,7 @@ import { getDrumsRows, rowSample } from '../../state/drums';
 import {
   assignLoopSample,
   getLoopSlot,
+  getLoopsTrack,
   loopBufferKey,
 } from '../../state/loops';
 import { fitLibraryLoopToSlot } from '../../util/loop-tempo';
@@ -79,6 +80,10 @@ export const loopsWorkspace = (state, { preview = false } = {}) => {
           open,
           section: LOOPS_SECTION,
           active: slot ? { kit: slot.kit, sample: slot.sample } : null,
+          isAssigned: (kit, sample) =>
+            (getLoopsTrack(state)?.loop?.slots ?? []).some(
+              (s) => s?.kit === kit && s?.sample === sample,
+            ),
           onAssign: (kit, sample) => {
             if (slotIndex == null) return;
             assignSampleToLoopSlot(slotIndex, kit, sample);

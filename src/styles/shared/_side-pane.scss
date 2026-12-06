@@ -1,0 +1,402 @@
+.side-pane.library {
+  // Sit on the top edge like the classic library (workspace-inner centers by default).
+  align-self: flex-start;
+
+  // Chat: match workspace (`main`) cross-size so the composer can sit on the bottom edge.
+  &.tab-chat.visible {
+    align-self: stretch;
+  }
+
+  // Lock open width so Library/Session/Chat match Search (no shrink on tab switch).
+  &.visible {
+    min-width: 17em;
+    max-width: 17em;
+  }
+
+  .side-pane-tabs {
+    flex: 0 0 auto;
+    display: flex;
+    flex-flow: row nowrap;
+    justify-content: space-between;
+    align-items: stretch;
+    gap: 0.4em;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    min-width: 0;
+
+    > li {
+      flex: 1 1 0;
+      min-width: 0;
+      display: flex;
+    }
+  }
+
+  .side-pane-tab {
+    flex: 1 1 auto;
+    width: 100%;
+    padding: 0.4em 0.15em;
+    font-size: 0.75em;
+    line-height: 1.15;
+    text-align: center;
+    border: 1px solid transparent;
+    border-radius: var(--app-radius-control);
+    background: transparent;
+    color: var(--app-text-muted);
+    cursor: pointer;
+    @include text-shadow-label;
+
+    &.active {
+      color: var(--app-text);
+      border-color: var(--app-btn-secondary-border);
+      @include color-mix-tint(background, var(--app-btn-primary-bg), 22%);
+    }
+
+    &:hover:not(.active) {
+      color: var(--app-text);
+    }
+  }
+
+  .side-pane-body {
+    flex: 1 1 auto;
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    justify-content: flex-start;
+    gap: 0.5em;
+    min-height: 0;
+    min-width: 0;
+
+    > header {
+      flex: 0 0 auto;
+      min-width: 0;
+      line-height: 1.2;
+
+      .path {
+        font-size: 0.42em;
+        color: var(--app-text-muted);
+        @include text-shadow-label;
+        display: block;
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+    }
+  }
+
+  .side-pane-freesound,
+  .side-pane-chat {
+    flex: 1 1 auto;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-start;
+    align-items: stretch;
+    gap: 0.5em;
+    min-height: 0;
+    min-width: 0;
+  }
+
+  // Chat fills the stretched pane; composer stays on the bottom (ide commit-box layout).
+  &.tab-chat {
+    .side-pane-body {
+      flex: 1 1 auto;
+      min-height: 0;
+    }
+
+    .side-pane-chat {
+      flex: 1 1 auto;
+      min-height: 0;
+      justify-content: flex-start;
+    }
+
+    .side-pane-chat-thread {
+      flex: 1 1 auto;
+      min-height: 0;
+      overflow-x: hidden;
+      overflow-y: auto;
+      @include thin-scrollbar(6px, #888);
+    }
+
+    .side-pane-chat-composer {
+      margin-top: auto;
+    }
+  }
+
+  .side-pane-hint,
+  .side-pane-error {
+    font-size: 0.5em;
+    line-height: 1.35;
+    @include text-shadow-label;
+  }
+
+  .side-pane-hint {
+    color: var(--app-text-muted);
+  }
+
+  .side-pane-error {
+    color: #e88;
+  }
+
+  .side-pane-group-label {
+    font-size: 0.5em;
+    color: var(--app-text-muted);
+    @include text-shadow-label;
+    margin-top: 0.25em;
+  }
+
+  .side-pane-search {
+    display: block;
+    flex: 0 0 auto;
+    min-width: 0;
+  }
+
+  .side-pane-search-field {
+    @include input-field(sm);
+    display: flex;
+    flex-flow: row nowrap;
+    align-items: center;
+    gap: 0.35em;
+    padding: 0.35em;
+    min-width: 0;
+    min-height: 2.4em;
+    overflow: hidden;
+
+    input {
+      flex: 1 1 auto;
+      min-width: 0;
+      width: auto;
+      margin: 0;
+      border: none;
+      border-radius: 0;
+      background: transparent;
+      box-shadow: none;
+      color: var(--app-input-text);
+      font-family: inherit;
+      font-size: 0.55em;
+      line-height: 1.2;
+      padding: 0.35em 0.4em;
+      outline: none;
+
+      &[type='search']::-webkit-search-decoration,
+      &[type='search']::-webkit-search-cancel-button {
+        -webkit-appearance: none;
+      }
+    }
+
+    .side-pane-search-submit {
+      @include btn-base;
+      @include btn-variant(secondary);
+      flex: 0 0 auto;
+      box-sizing: border-box;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 2.45em;
+      height: 2.45em;
+      margin: 0;
+      padding: 0;
+      font-size: 0.65em;
+      line-height: 1;
+    }
+  }
+
+  // Same scroll region as library list; slightly shorter to leave room for search field.
+  .list {
+    max-height: min(70vh, 36em);
+    overflow-x: hidden;
+    overflow-y: auto;
+    @include thin-scrollbar(6px, #888);
+  }
+
+  // Search field steals vertical room; FreeSound rows are taller than library.
+  .side-pane-freesound > .list {
+    flex: 1 1 auto;
+    min-height: 0;
+    max-height: min(calc(70vh - 14em), 16em);
+  }
+
+  .side-pane-chat-composer {
+    flex: 0 0 auto;
+    display: flex;
+    flex-flow: row nowrap;
+    align-items: flex-start;
+    gap: 0.35em;
+    min-width: 0;
+
+    textarea.side-pane-chat-message {
+      flex: 1 1 auto;
+      min-width: 0;
+      min-height: 28px;
+      height: 28px;
+      max-height: 140px;
+      margin: 0;
+      padding: 0.4em 0.5em;
+      box-sizing: border-box;
+      resize: none;
+      overflow-y: hidden;
+      @include input-field(sm);
+      width: auto;
+      font-size: 0.55em;
+      line-height: 1.35;
+
+      &:disabled {
+        opacity: 0.6;
+        cursor: not-allowed;
+      }
+    }
+
+    button {
+      @include btn-base;
+      @include btn-variant(secondary);
+      flex: 0 0 auto;
+      height: 28px;
+      margin: 0;
+      font-size: 0.5em;
+      padding: 0 0.65em;
+      line-height: 1;
+      white-space: nowrap;
+    }
+  }
+
+  // Wave + play row chrome (library / session samples + FreeSound).
+  .list .item.has-preview {
+    display: flex;
+    flex-flow: row nowrap;
+    align-items: center;
+    gap: 0.4em;
+    min-width: 0;
+
+    .wave {
+      flex: 0 0 auto;
+      width: 2em;
+      height: 2em;
+      object-fit: cover;
+      border-radius: var(--app-radius-control);
+      opacity: 0.9;
+
+      &.placeholder {
+        display: block;
+        @include color-mix-tint(background, var(--app-btn-primary-bg), 18%);
+      }
+    }
+
+    .body {
+      flex: 1 1 auto;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 0.1em;
+      line-height: 1.15;
+    }
+
+    .name {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .pane-play {
+      @include btn-base;
+      @include btn-variant(secondary);
+      flex: 0 0 auto;
+      box-sizing: border-box;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.9em;
+      width: 2.2em;
+      height: 2.2em;
+      margin: 0;
+      padding: 0;
+      line-height: 1;
+
+      &.playing {
+        @include btn-variant(primary);
+      }
+    }
+  }
+
+  .freesound-list {
+    .freesound-item {
+      .meta {
+        display: flex;
+        flex-flow: row wrap;
+        align-items: center;
+        gap: 0.35em 0.5em;
+        font-size: 0.85em;
+        opacity: 0.85;
+        min-width: 0;
+      }
+
+      .author,
+      .duration {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        max-width: 100%;
+      }
+
+      .license {
+        display: inline-flex;
+        flex-flow: row nowrap;
+        align-items: center;
+        gap: 0.1em;
+        color: inherit;
+        text-decoration: none;
+        opacity: 0.75;
+
+        &:hover {
+          opacity: 1;
+        }
+
+        .cc {
+          font-size: 1.15em;
+          line-height: 1;
+        }
+      }
+    }
+
+    .load-more-row {
+      display: flex;
+      justify-content: center;
+      padding: 0.45em 0.5em;
+      list-style: none;
+    }
+
+    .load-more {
+      display: inline;
+      margin: 0;
+      padding: 0;
+      border: none;
+      border-radius: 0;
+      background: none;
+      box-shadow: none;
+      color: var(--app-text-muted);
+      font: inherit;
+      font-size: 0.5em;
+      line-height: 1.3;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      font-variant-caps: all-small-caps;
+      text-decoration: none;
+      cursor: pointer;
+      @include text-shadow-label;
+
+      &:hover:not(:disabled) {
+        color: var(--app-text);
+      }
+
+      &:disabled {
+        opacity: 0.55;
+        cursor: default;
+      }
+    }
+  }
+}
+
+[class*='-dark'] {
+  aside.side-pane.library .list {
+    @include thin-scrollbar(6px, #f0f2f5);
+  }
+}

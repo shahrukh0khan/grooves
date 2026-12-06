@@ -1,7 +1,7 @@
 import { div, button } from 'iblokz-snabbdom-helpers';
 import { dispatch } from 'iblokz-state';
-import { patch } from '../state';
 import {
+  setActiveWorkspace,
   WORKSPACE_DRUMS,
   WORKSPACE_LOOPS,
   WORKSPACE_MIXER,
@@ -16,7 +16,7 @@ import {
 
 const setWorkspace = (id) => (ev) => {
   ev.preventDefault();
-  dispatch(patch(['ui', 'activeWorkspace'], id));
+  dispatch(setActiveWorkspace(id));
 };
 
 const stripPreview = (id, label, content, { active, onClick }) =>

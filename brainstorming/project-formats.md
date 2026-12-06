@@ -63,7 +63,7 @@ tracks:
         duration: 2.0
         volume: 0.85
         muted: false
-        inserts: { vcf: { cutoff: 0.64, resonance: 0 } }
+        inserts: { vcf: { cutoff: 1, resonance: 0 } }
         sends: { reverb: 0, delay: 0 }
 
 mixer: { ... }

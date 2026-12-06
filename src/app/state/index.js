@@ -8,6 +8,8 @@ import { createLoopsTrack, LOOPS_SLOT_COUNT } from './loops';
 import { initialSettings } from './settings';
 import { initialMidi } from './midi';
 import { initialAudio } from './audio';
+import { initialSidePane } from './side-pane';
+import { initialFreesound } from './freesound';
 
 const ROW_COUNT = 4;
 
@@ -20,16 +22,19 @@ export const initial = {
     library: {
       path: ['library', 'samples'],
     },
+    sidePane: initialSidePane(),
     drums: {
       selectedRow: null,
       currentBar: 0,
       cuedBar: null,
       deleteArmedBar: null,
+      deleteArmedRow: null,
       measuresExpanded: false,
       panels: { library: false, settings: false },
     },
     loops: {
       selectedSlot: null,
+      deleteArmedSlot: null,
       panels: { library: false, settings: false },
       inputDevices: [],
     },
@@ -67,6 +72,7 @@ export const initial = {
     /** Encoder / keyboard focus in the open folder (`..`, kit, or sample). */
     focus: null,
   },
+  freesound: initialFreesound(),
   count: 0,
   lang: 'en',
   ...getInitialTheme(),

@@ -107,21 +107,24 @@ export const firstSignalSample = (buffer, fromSample = 0, toSample = buffer?.len
   const start = Math.max(0, Math.min(buffer.length, fromSample | 0));
   const end = Math.max(start, Math.min(buffer.length, toSample | 0));
   const channels = buffer.numberOfChannels || 1;
+  // Cache channel views once — getChannelData per sample was thrashing the main thread.
+  const views = [];
+  for (let ch = 0; ch < channels; ch++) views.push(buffer.getChannelData(ch));
   for (let i = start; i < end; i++) {
     for (let ch = 0; ch < channels; ch++) {
-      if (Math.abs(buffer.getChannelData(ch)[i]) >= threshold) return i;
+      if (Math.abs(views[ch][i]) >= threshold) return i;
     }
   }
   return -1;
 };
 
 /**
- * Copy pre-cycle pickup (signal captured before beat 1) onto the end of the
- * finished loop — last cycle when the take is multiple bars. Silent pre-roll
- * is left alone so a clean count-in does not rewrite the tail.
+ * Merge pre-cycle pickup (signal captured before beat 1) onto the end of the
+ * finished loop — last cycle when the take is multiple bars. Additive mix
+ * **in place** (no second full-buffer clone). Silent pre-roll is left alone.
  */
 export const wrapPreCyclePickup = (
-  ctx,
+  _ctx,
   loopBuffer,
   rawBuffer,
   { skipSeconds = 0, preRollSeconds = 0, threshold = 0.02 } = {},
@@ -145,17 +148,19 @@ export const wrapPreCyclePickup = (
   const copySamples = Math.min(pickupSamples, loopBuffer.length);
   if (copySamples <= 0) return loopBuffer;
 
-  // Tail of the pickup (closest to beat 1) lands on the end of the last cycle.
+  // Tail of the pickup (closest to beat 1) merges onto the end of the last cycle.
   const srcStart = preEnd - copySamples;
   const destStart = loopBuffer.length - copySamples;
   const channels = Math.max(1, loopBuffer.numberOfChannels || 1);
-  const out = ctx.createBuffer(channels, loopBuffer.length, loopBuffer.sampleRate);
+  const rawChannels = rawBuffer.numberOfChannels || 1;
 
   for (let ch = 0; ch < channels; ch++) {
-    const dst = out.getChannelData(ch);
-    dst.set(loopBuffer.getChannelData(ch));
-    const srcCh = Math.min(ch, (rawBuffer.numberOfChannels || 1) - 1);
-    dst.set(rawBuffer.getChannelData(srcCh).subarray(srcStart, srcStart + copySamples), destStart);
+    const dst = loopBuffer.getChannelData(ch);
+    const src = rawBuffer.getChannelData(Math.min(ch, rawChannels - 1));
+    for (let i = 0; i < copySamples; i++) {
+      const mixed = dst[destStart + i] + src[srcStart + i];
+      dst[destStart + i] = mixed > 1 ? 1 : mixed < -1 ? -1 : mixed;
+    }
   }
-  return out;
+  return loopBuffer;
 };
