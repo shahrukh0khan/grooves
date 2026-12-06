@@ -47,7 +47,7 @@ const getState = () => state$Ref?.getValue();
 
 export const initialBand = () => ({
   busy: false,
-  status: 'Record a loop, then add instruments or ask the bandleader.',
+  status: 'Record or load a loop, then add instruments.',
   key: null,
   chords: [],
   sourceSlot: null,
