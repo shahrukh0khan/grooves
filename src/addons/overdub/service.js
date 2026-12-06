@@ -7,7 +7,7 @@
  * The dev server proxies /api and /files to the backend (.proxyrc.json).
  */
 import { dispatch } from 'iblokz-state';
-import { context, samples } from './audio';
+import { context, samples } from '../../app/services/audio';
 import {
   assignLoopSample,
   getLoopSlot,
@@ -18,9 +18,9 @@ import {
   slotHasContent,
   slotTogglePlayRec,
   LOOPS_SLOT_COUNT,
-} from '../state/loops';
-import { loopPlaybackDuration, slotSourceBpm } from '../util/loop-tempo';
-import { beatsPerBar } from '../util/transport-clock';
+} from '../../app/state/loops';
+import { loopPlaybackDuration, slotSourceBpm } from '../../app/util/loop-tempo';
+import { beatsPerBar } from '../../app/util/transport-clock';
 
 const API = '';
 /** Layers we've placed in a slot at least once — if one later vanishes from the slots, the user cleared it. */

@@ -14,6 +14,7 @@ import header from './header';
 import workspacesStrip from './workspaces-strip';
 import audioUnlock from './components/audio-unlock';
 import saveName from './components/save-name';
+import { addonSide } from '../addons';
 import {
   drumsWorkspace,
   loopsWorkspace,
@@ -87,7 +88,11 @@ export default (state) => {
     [
       header(state),
       workspacesStrip(state),
-      div('.workspace-wrapper', [div(`.workspace.${domainClass}`, [workspaceContent])]),
+      // add-on columns (e.g. Overdub) sit right of the workspace; with none it is plain Grooves
+      div('.app-body', [
+        div('.workspace-wrapper', [div(`.workspace.${domainClass}`, [workspaceContent])]),
+        ...addonSide(state),
+      ]),
       audioUnlock(state),
       saveName(state, runSave),
     ],

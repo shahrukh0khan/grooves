@@ -11,8 +11,8 @@ import {
   setKey,
   toggleAuto,
   varySlot,
-} from '../../../services/overdub';
-import { getLoopSlot } from '../../../state/loops';
+} from './service';
+import { getLoopSlot } from '../../app/state/loops';
 
 const NOTES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
 const KEYS = NOTES.flatMap((n) => [`${n} major`, `${n} minor`]);

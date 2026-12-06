@@ -24,6 +24,7 @@ import {
 import dropdown, { caret } from '../../components/dropdown';
 
 import { LOOPS_SLOT_COUNT as SLOT_COUNT } from '../../../state/loops';
+import { addonSlotExtra, addonStripExtra } from '../../../addons';
 let slotClickTimer = null;
 
 const clearSlotClickTimer = () => {
@@ -65,7 +66,7 @@ const onSlotDblClick = (index, ev) => {
   dispatch(openLoopLibraryPanel(index));
 };
 
-const slotStrip = (state, index, slotExtra = null) => {
+const slotStrip = (state, index) => {
   const slot = getLoopSlot(state, index);
   const process = slot?.process ?? 'empty';
   const selectedSlot = state.ui?.loops?.selectedSlot;
@@ -156,7 +157,7 @@ const slotStrip = (state, index, slotExtra = null) => {
       },
       [i('.fa.fa-stop')],
     ),
-    ...(slotExtra ? [slotExtra(state, index)] : []),
+    ...addonSlotExtra(state, index),
   ]);
 };
 
@@ -166,7 +167,7 @@ const inputLabel = (devices, inputId) => {
   return match?.label || 'Input';
 };
 
-export default (state, extra = null, slotExtra = null) => {
+export default (state) => {
   const loopsTrack = getLoopsTrack(state);
   const loopsPlaying = !!loopsTrack?.transport?.playing;
   const anySlotActive = anyLoopSlotActive(state);
@@ -281,8 +282,7 @@ export default (state, extra = null, slotExtra = null) => {
     ]),
     div(
       '.loop-slots',
-      Array.from({ length: SLOT_COUNT }, (_, i) => slotStrip(state, i, slotExtra)),
+      [...Array.from({ length: SLOT_COUNT }, (_, i) => slotStrip(state, i)), ...addonStripExtra(state)],
     ),
-    ...(extra ? [extra] : []),
   ]);
 };
