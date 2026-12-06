@@ -1,4 +1,15 @@
-import { div, h2, button, form, input, select, option, span, i } from 'iblokz-snabbdom-helpers';
+import {
+  div,
+  h2,
+  button,
+  form,
+  input,
+  label,
+  select,
+  option,
+  span,
+  i,
+} from 'iblokz-snabbdom-helpers';
 import {
   addInstrument,
   askBandleader,
@@ -9,10 +20,14 @@ import {
   removeSlotLayer,
   setGenre,
   setKey,
+  setTweakAmount,
   toggleAuto,
+  tweakSlot,
+  TWEAK_MAX,
+  TWEAK_MIN,
   varySlot,
 } from './service';
-import { getLoopSlot } from '../../app/state/loops';
+import { getLoopSlot, slotHasContent } from '../../app/state/loops';
 
 const NOTES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
 const KEYS = NOTES.flatMap((n) => [`${n} major`, `${n} minor`]);
@@ -93,63 +108,117 @@ const slotTools = (state, b) => {
   const idx = state.ui?.loops?.selectedSlot;
   const slot = idx != null ? getLoopSlot(state, idx) : null;
   if (!isOverdubSlot(slot)) {
+    if (slotHasContent(slot)) {
+      return div(
+        '.band-hint',
+        'This is your own take: re-record it to change it. Select an AI slot to tweak it.',
+      );
+    }
     return div(
       '.band-hint',
       `Select an AI slot to regenerate${b.caps.polish ? ', polish' : ''} or redo single bars.`,
     );
   }
   const bars = b.bars || 4;
-  return div('.band-slot-tools', [
-    span('.band-slot-name', slot.sample),
-    button(
-      {
-        props: { type: 'button', title: 'New take (small, ~1s)', disabled: b.busy },
-        on: { click: () => regenerateSlot(idx, 'small') },
-      },
-      [i('.fa.fa-refresh'), ' take'],
-    ),
-    button(
-      {
-        props: { type: 'button', title: 'Variation of this take', disabled: b.busy },
-        on: { click: () => varySlot(idx) },
-      },
-      '~ vary',
-    ),
-    ...(b.caps.polish
-      ? [
-          button(
-            {
-              props: {
-                type: 'button',
-                title: 'Polish with Stable Audio 3 Large (API, $0.08)',
-                disabled: b.busy,
-              },
-              on: { click: () => regenerateSlot(idx, 'large') },
-            },
-            [i('.fa.fa-star'), ' polish'],
-          ),
-        ]
-      : []),
-    span('.band-label', 'redo bar'),
-    ...Array.from({ length: bars }, (_, n) =>
+  return div('.band-slot', [
+    tweakForm(idx, slot, b),
+    div('.band-slot-tools', [
+      span('.band-slot-name', slot.sample),
       button(
-        '.band-bar',
         {
-          props: { type: 'button', title: `Redo only bar ${n + 1}`, disabled: b.busy },
-          on: { click: () => punchSlot(idx, n + 1) },
+          props: { type: 'button', title: 'New take (small, ~1s)', disabled: b.busy },
+          on: { click: () => regenerateSlot(idx, 'small') },
         },
-        String(n + 1),
+        [i('.fa.fa-refresh'), ' take'],
       ),
-    ),
-    button(
-      {
-        props: { type: 'button', title: 'Remove this layer', disabled: b.busy },
-        on: { click: () => removeSlotLayer(idx) },
-      },
-      [i('.fa.fa-trash')],
-    ),
+      button(
+        {
+          props: { type: 'button', title: 'Variation of this take', disabled: b.busy },
+          on: { click: () => varySlot(idx) },
+        },
+        '~ vary',
+      ),
+      ...(b.caps.polish
+        ? [
+            button(
+              {
+                props: {
+                  type: 'button',
+                  title: 'Polish with Stable Audio 3 Large (API, $0.08)',
+                  disabled: b.busy,
+                },
+                on: { click: () => regenerateSlot(idx, 'large') },
+              },
+              [i('.fa.fa-star'), ' polish'],
+            ),
+          ]
+        : []),
+      span('.band-label', 'redo bar'),
+      ...Array.from({ length: bars }, (_, n) =>
+        button(
+          '.band-bar',
+          {
+            props: { type: 'button', title: `Redo only bar ${n + 1}`, disabled: b.busy },
+            on: { click: () => punchSlot(idx, n + 1) },
+          },
+          String(n + 1),
+        ),
+      ),
+      button(
+        {
+          props: { type: 'button', title: 'Remove this layer', disabled: b.busy },
+          on: { click: () => removeSlotLayer(idx) },
+        },
+        [i('.fa.fa-trash')],
+      ),
+    ]),
   ]);
 };
+
+/** Tweak the selected AI slot: its own take + your words, keep ↔ change sets the strength. */
+const tweakForm = (idx, slot, b) =>
+  form(
+    '.band-tweak',
+    {
+      on: {
+        submit: (ev) => {
+          ev.preventDefault();
+          tweakSlot(idx, ev.target.elements.words.value);
+        },
+      },
+    },
+    [
+      span('.band-tweak-target', `tweak ${slot.sample.split(' · ')[0]}`),
+      input({
+        props: {
+          name: 'words',
+          placeholder: 'describe the sound: short, plucked, dry',
+          autocomplete: 'off',
+          title:
+            'Describe how it should sound (e.g. "pizzicato, short plucked notes"). Instructions like "less boomy" may not work.',
+        },
+      }),
+      label(
+        '.band-tweak-amount',
+        { props: { title: `How much may change (strength ${b.tweakAmount.toFixed(2)})` } },
+        [
+          span('keep'),
+          input({
+            props: {
+              type: 'range',
+              min: TWEAK_MIN,
+              max: TWEAK_MAX,
+              step: 0.05,
+              value: b.tweakAmount,
+            },
+            on: { input: (ev) => setTweakAmount(ev.target.value) },
+          }),
+          span('change'),
+        ],
+      ),
+      button({ props: { type: 'submit', disabled: b.busy } }, 'Tweak'),
+    ],
+  );
 
 export default (state) => {
   const b = { ...initialBand(), ...state.ui?.band };

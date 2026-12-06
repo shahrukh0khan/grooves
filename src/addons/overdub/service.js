@@ -56,6 +56,7 @@ export const initialBand = () => ({
   genres: [],
   style: '',
   keySource: 'auto', // auto = detected from your take, user = chosen, off = no key
+  tweakAmount: 0.55, // keep ↔ change slider for slot tweaks (TWEAK_MIN..TWEAK_MAX)
   enabled: false, // the header switch; see start() for the first-load default
   // what the backend can do: polish needs a Stability key, the bandleader a Claude key
   caps: { polish: false, chat: false },
@@ -349,6 +350,33 @@ const layerIdForSlot = (slotIndex) => {
 export const regenerateSlot = (slotIndex, tier = 'small') => {
   const id = layerIdForSlot(slotIndex);
   if (id) run('regenerating', () => post(`/api/layers/${id}/regenerate`, { tier }));
+};
+
+/** Keep ↔ change range for slot tweaks. Listening tests (6 Dec): <= 0.45 barely changes,
+ * 0.5-0.55 keeps the notes and changes the playing, 0.6+ is often a new part. */
+export const TWEAK_MIN = 0.45;
+export const TWEAK_MAX = 0.65;
+export const TWEAK_DEFAULT = 0.55;
+
+export const setTweakAmount = (amount) =>
+  patchBand({ tweakAmount: Math.max(TWEAK_MIN, Math.min(TWEAK_MAX, Number(amount))) });
+
+/** Tweak: the slot's own take + only these words as the prompt (no instrument word, which
+ * held the take back in testing). The words steer this take only; the layer keeps its
+ * description so a later fresh take is still the same instrument. */
+export const tweakSlot = (slotIndex, words) => {
+  const id = layerIdForSlot(slotIndex);
+  const text = (words ?? '').trim().slice(0, 300);
+  if (!id || !text) return;
+  const amount = band().tweakAmount ?? TWEAK_DEFAULT;
+  run(`tweaking: ${text}`, () =>
+    post(`/api/layers/${id}/regenerate`, {
+      description: text,
+      variation: amount,
+      tier: 'small',
+      tweak: true,
+    }),
+  );
 };
 
 export const varySlot = (slotIndex) => {
