@@ -206,10 +206,8 @@ export default (state) => {
           on: { click: toggleAuto },
         },
         !b.auto
-          ? '▶ auto band'
-          : b.autoWaiting
-            ? '● auto armed · waiting for a loop'
-            : '■ stop auto',
+          ? '▶ auto mode'
+          : '■ auto mode',
       ),
       ...(b.autoLog.length
         ? [

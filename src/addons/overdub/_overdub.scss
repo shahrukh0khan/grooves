@@ -30,7 +30,7 @@
   .band-sub, .band-label, .band-hint { color: var(--app-text-muted); }
   .band-autorow { display: flex; gap: 0.6em; align-items: flex-start; flex-wrap: wrap; }
   .band-auto { font-weight: 600;
-    &.on { background: #4cc9a6; color: #10131a; border-color: #4cc9a6; }
+    &.on { background: #4cc9a6; color: #10131a; border-color: #4cc9a6; text-shadow: none; box-shadow: none; }
     &.on.waiting { background: transparent; color: #4cc9a6; animation: band-pulse 1.4s ease-in-out infinite; } }
   @keyframes band-pulse { 50% { opacity: 0.5; } }
   @media (prefers-reduced-motion: reduce) { .band-auto.on.waiting { animation: none; } }

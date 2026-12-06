@@ -520,7 +520,7 @@ const stopAuto = (status) => {
 };
 
 const AUTO_ARMED =
-  'Auto armed: record or load a loop, or type a first layer, and the band starts building.';
+  'Auto mode: record or load a loop, or type a first layer, and the band starts building.';
 
 const autoStep = async () => {
   autoTimer = null;
