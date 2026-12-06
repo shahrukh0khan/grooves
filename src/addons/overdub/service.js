@@ -296,9 +296,14 @@ const trackLatest = (s) => {
   }
   slotSigs = sigs;
   const b = s.ui?.band;
-  if (newTake && b?.auto && b?.autoWaiting && !autoTimer) {
-    scheduleAuto(0); // armed auto: a loop just arrived, start building
-  }
+  // armed auto: start as soon as any slot has a loop (recorded, loaded, or a first AI layer)
+  if (b?.auto && b?.autoWaiting && !autoTimer && (newTake || anyLoop(s))) scheduleAuto(0);
+};
+
+/** Some slot holds a loop: yours or an AI layer. */
+const anyLoop = (s) => {
+  for (let i = 0; i < loopsSlotCount(s); i++) if (slotHasContent(getLoopSlot(s, i))) return true;
+  return false;
 };
 
 /** Pick the loop to play along with: the latest recorded slot, else the first recorded one. */
@@ -312,7 +317,13 @@ const sourceSlotIndex = (s) => {
 const sendSource = async () => {
   const s = getState();
   const idx = sourceSlotIndex(s);
-  if (idx == null) throw new Error('record a loop in a slot first');
+  if (idx == null) {
+    // nothing recorded: layers start from text; a fresh backend session takes Grooves' tempo
+    const cur = await call('/api/session');
+    const bpm = Math.round(s.transport?.bpm ?? 120);
+    if (!(cur.layers ?? []).length && cur.bpm !== bpm) await post('/api/session', { bpm });
+    return null;
+  }
   const slot = getLoopSlot(s, idx);
   const b = band();
   if (b.sourceSlot === idx && b.sentKey === slot.bufferKeys.join('|') + slot.layers) {
@@ -508,13 +519,14 @@ const stopAuto = (status) => {
   patchBand({ auto: false, autoWaiting: false, ...(status ? { status } : {}) });
 };
 
-const AUTO_ARMED = 'Auto armed: record a loop (or load one) and the band starts building.';
+const AUTO_ARMED =
+  'Auto armed: record or load a loop, or type a first layer, and the band starts building.';
 
 const autoStep = async () => {
   autoTimer = null;
   if (!band().auto) return;
   const myRun = autoRun;
-  if (sourceSlotIndex(getState()) == null) {
+  if (!anyLoop(getState())) {
     patchBand({ autoWaiting: true, status: AUTO_ARMED }); // no loop (yet, or cleared): wait for one
     return;
   }
