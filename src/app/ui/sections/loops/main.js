@@ -23,7 +23,7 @@ import {
 } from '../../../state/loops';
 import dropdown, { caret } from '../../components/dropdown';
 
-import { LOOPS_SLOT_COUNT as SLOT_COUNT } from '../../../state/loops';
+import { visibleLoopSlotCount } from '../../../state/loops';
 import { addonSlotExtra, addonStripExtra } from '../../../addons';
 let slotClickTimer = null;
 
@@ -282,7 +282,10 @@ export default (state) => {
     ]),
     div(
       '.loop-slots',
-      [...Array.from({ length: SLOT_COUNT }, (_, i) => slotStrip(state, i)), ...addonStripExtra(state)],
+      [
+        ...Array.from({ length: visibleLoopSlotCount(state) }, (_, i) => slotStrip(state, i)),
+        ...addonStripExtra(state),
+      ],
     ),
   ]);
 };

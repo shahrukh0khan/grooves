@@ -4,7 +4,10 @@ import { DEFAULT_LOOP_SOURCE_BPM, loopPlaybackDuration } from '../util/loop-temp
 import { emptySlotRecordSchedule, slotPlaySchedule } from '../util/loop-record-schedule';
 import { nextSlotCycleTime } from '../util/transport-clock';
 export const LOOPS_TRACK_ID = 'trk-loops';
-export const LOOPS_SLOT_COUNT = 8;
+/** Slots held in state and routing. The strip shows LOOPS_SLOTS_SHOWN of them, plus any
+ * extra the user adds (state.ui.loops.extraSlots, via an add-on) and any slot in use. */
+export const LOOPS_SLOT_COUNT = 16;
+export const LOOPS_SLOTS_SHOWN = 4;
 
 const defaultPanels = () => ({ library: false, settings: false });
 
@@ -110,6 +113,18 @@ export const patchLoopsMixer = (state, patch) => ({
 });
 
 export const loopsSlotIndices = () => Array.from({ length: LOOPS_SLOT_COUNT }, (_, i) => i);
+
+/** How many slots the strip shows: the default 4 (+ extra slots asked for), and never
+ * fewer than reach the last slot that holds audio or is recording. */
+export const visibleLoopSlotCount = (state) => {
+  const slots = getLoopsTrack(state)?.loop?.slots ?? [];
+  let lastUsed = -1;
+  slots.forEach((slot, i) => {
+    if (slotHasContent(slot) || (slot?.process && slot.process !== 'empty')) lastUsed = i;
+  });
+  const extra = Math.max(0, state.ui?.loops?.extraSlots ?? 0);
+  return Math.min(LOOPS_SLOT_COUNT, Math.max(LOOPS_SLOTS_SHOWN + extra, lastUsed + 1));
+};
 
 // —— UI selection / panels (pure) ——
 

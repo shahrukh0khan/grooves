@@ -6,6 +6,7 @@ import { MOBILE_BREAKPOINT } from '../state/viewport';
 import { stepsPerBar } from '../state/sequencer-measures';
 import { afterPaint, animateBoxSize, whenTransitionEnd } from '../util/transition';
 import { isFullscreen } from '../util/fullscreen';
+import { visibleLoopSlotCount } from '../state/loops';
 
 let resizeObserver = null;
 let fitRaf = 0;
@@ -288,6 +289,7 @@ export const start = ({ state$ }) => {
             loopsLibrary: s.ui?.loops?.panels?.library,
             loopsSettings: s.ui?.loops?.panels?.settings,
             rows: drums?.rows?.length,
+            loopSlots: visibleLoopSlotCount(s),
             steps: stepsPerBar(s) || drums?.pattern?.steps,
             width: s.viewport?.screen?.width,
             activeWorkspace: s.ui?.activeWorkspace,
@@ -303,6 +305,7 @@ export const start = ({ state$ }) => {
             a.loopsLibrary === b.loopsLibrary &&
             a.loopsSettings === b.loopsSettings &&
             a.rows === b.rows &&
+            a.loopSlots === b.loopSlots &&
             a.steps === b.steps &&
             a.width === b.width &&
             a.activeWorkspace === b.activeWorkspace &&

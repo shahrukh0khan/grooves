@@ -18,6 +18,8 @@ import {
   slotHasContent,
   slotTogglePlayRec,
   LOOPS_SLOT_COUNT,
+  LOOPS_SLOTS_SHOWN,
+  visibleLoopSlotCount,
 } from '../../app/state/loops';
 import { loopPlaybackDuration, slotSourceBpm } from '../../app/util/loop-tempo';
 import { beatsPerBar } from '../../app/util/transport-clock';
@@ -574,6 +576,20 @@ export const dock = () => {
   patchBand({ view: 'docked' });
 };
 
+// ---------- slots on demand ----------
+
+const setExtraSlots = (n) =>
+  dispatch((s) => ({
+    ...s,
+    ui: { ...s.ui, loops: { ...s.ui?.loops, extraSlots: Math.max(0, n) } },
+  }));
+
+/** + after the last slot: one more empty slot on screen (state holds LOOPS_SLOT_COUNT). */
+export const addSlot = () => {
+  const shown = visibleLoopSlotCount(getState());
+  if (shown < LOOPS_SLOT_COUNT) setExtraSlots(shown + 1 - LOOPS_SLOTS_SHOWN);
+};
+
 /** Header switch. Off: no window, no ↻, auto band stops; AI layers stay in their slots as loops. */
 export const toggleEnabled = () => {
   const on = !band().enabled;
@@ -581,6 +597,7 @@ export const toggleEnabled = () => {
   if (!on) {
     stopAuto();
     if (popout.isOpen()) popout.close();
+    setExtraSlots(0); // back to Grooves' 4 (slots that hold audio stay on screen)
   }
   patchBand({ enabled: on, ...(on ? {} : { view: 'docked' }) });
   if (on && !band().online) connect(); // backend may have come up since

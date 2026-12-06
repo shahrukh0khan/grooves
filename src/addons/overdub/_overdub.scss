@@ -124,3 +124,34 @@
   // the chat takes the room that is left
   .band-chat { flex: 1 1 auto; min-height: 10em; }
   .band-log { flex: 1 1 auto; max-height: none; } }
+
+// + after the last loop slot: same footprint as a slot, a dashed circle where play/rec sits
+.loops-main .overdub-add-slot {
+  width: 8em;
+  padding: 0.5em;
+  display: flex;
+  justify-content: center;
+  .overdub-add-slot-btn {
+    margin-top: 1.75em; // level with the slots' play/rec circles (below their name tags)
+    width: 6.5em;
+    height: 6.5em;
+    border-radius: 50%;
+    border: 2px dashed var(--app-btn-secondary-border);
+    background: transparent;
+    color: var(--app-text-muted);
+    font-size: 1em;
+    cursor: pointer;
+    .fa { font-size: 1.6em; }
+    &:hover, &:focus-visible { color: var(--app-text); border-color: #4cc9a6; }
+  }
+}
+
+// more than 8 slots: the strip keeps the width of 8 (9em each + 1em gaps) and scrolls sideways
+.loops-main .loop-slots:has(> .loop-slot:nth-child(9 of .loop-slot)) {
+  flex-wrap: nowrap;
+  justify-content: flex-start;
+  max-width: 79em;
+  overflow-x: auto;
+  scrollbar-width: thin;
+  > * { flex: 0 0 auto; }
+}
