@@ -127,8 +127,7 @@
 
 
 // docked: the whole window inside Grooves' side pane, Chat tab (side-pane/chat.js hook)
-// while Overdub is on, the pane keeps this width on every tab, so tabs and labels don't jump
-.app:has(.overdub-toggle.active) .side-pane.library.visible { min-width: 26em; max-width: 26em; }
+.side-pane.library.visible.tab-chat:has(.overdub-side.in-pane) { min-width: 26em; max-width: 26em; }
 .side-pane-chat.addon-chat { gap: 0; }
 .overdub-side.in-pane { flex: 1 1 auto; max-width: none; min-height: 0; padding: 0; overflow-y: auto;
   font-size: 0.5em; // the pane's text runs at 2x; Overdub's window is sized for 1x
