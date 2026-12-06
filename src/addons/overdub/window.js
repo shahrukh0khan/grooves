@@ -24,6 +24,7 @@ import {
   popOut,
   setKey,
   toggleMax,
+  toggleEnabled,
   setTweakAmount,
   toggleAuto,
   tweakSlot,
@@ -334,17 +335,21 @@ const winButton = (title, icon, onClick) =>
     [i(`.fa.${icon}`)],
   );
 
+/** Switch Overdub off: plain Grooves again (the header button turns it back on). */
+const offButton = () => winButton('Turn Overdub off', 'fa-power-off', toggleEnabled);
+
 /** Maximise / pop out, or (in the popped-out window) back into Grooves. */
 const windowButtons = (b) =>
   div(
     '.band-winbtns',
     b.view === 'popout'
-      ? [winButton('Back into Grooves', 'fa-sign-in', dock)]
+      ? [winButton('Back into Grooves', 'fa-sign-in', dock), offButton()]
       : [
           b.view === 'max'
             ? winButton('Restore', 'fa-compress', toggleMax)
             : winButton('Maximise', 'fa-expand', toggleMax),
           winButton('Pop out into its own window (stays on top)', 'fa-external-link', popOut),
+          offButton(),
         ],
   );
 

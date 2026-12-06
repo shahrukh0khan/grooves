@@ -90,7 +90,7 @@
 .overdub-side .band-missing { font-size: 0.85em; border-top: 1px solid var(--app-btn-secondary-border); padding-top: 0.5em; }
 
 // header switch (rendered by the add-on's header hook)
-.site-controls .overdub-toggle, .site-controls .overdub-pane-toggle {
+.site-controls .overdub-toggle {
   display: inline-flex;
   align-items: center;
   gap: 0.35em;
@@ -134,5 +134,3 @@
   .band-panel { min-height: 100%; } }
 .overdub-pane-note { display: flex; flex-direction: column; gap: 0.5em; font-size: 0.5em; padding: 0.5em 0;
   .overdub-pane-back { @include btn-toggle; align-self: flex-start; } }
-.site-controls .overdub-pane-toggle { margin-left: 0.25em; }
-.site-controls .overdub-pane-toggle.active { color: #4cc9a6; }

@@ -22,29 +22,6 @@ const band = (state) => ({ ...initialBand(), ...state.ui?.band });
 // the popped-out window shows the same window, full height
 setPopoutRenderer((state) => div('.overdub-side.popout', [overdubWindow(state)]));
 
-const headerButton = (state) => {
-  const b = band(state);
-  const title = b.enabled
-    ? 'Overdub AI band: on (click to turn off)'
-    : b.online === false
-      ? 'Overdub AI band: off. Backend not reachable on :8000'
-      : 'Overdub AI band: off (click to turn on)';
-  return a(
-    '.overdub-toggle.control',
-    {
-      class: { active: b.enabled },
-      props: { title, 'aria-label': title, 'aria-pressed': String(b.enabled) },
-      on: {
-        click: (ev) => {
-          ev.preventDefault();
-          toggleEnabled();
-        },
-      },
-    },
-    [i('.fa.fa-magic'), span('.overdub-toggle-label', ' Overdub')],
-  );
-};
-
 const tab = (state) => state.ui?.sidePane?.tab;
 
 /** Overdub is showing in the side pane's Chat tab right now. */
@@ -53,24 +30,29 @@ const shownInPane = (state) => {
   return b.enabled && b.view === 'docked' && isLoopsWorkspace(state) && tab(state) === 'chat';
 };
 
-const paneButton = (state) => {
+/** Header button: open Overdub in the side pane's Chat tab (turning it on first), or hide it. */
+const headerButton = (state) => {
   const b = band(state);
-  if (!b.enabled) return null;
-  const open = b.paneOpen && shownInPane(state);
-  const title = open ? 'Hide the Overdub band pane' : 'Show the Overdub band pane (side pane, Chat tab)';
+  const open = b.enabled && b.paneOpen && shownInPane(state);
+  const title = open
+    ? 'Hide Overdub (the AI band)'
+    : b.online === false && !b.enabled
+      ? 'Overdub AI band: backend not reachable on :8000 (click to try)'
+      : 'Open Overdub (the AI band) in the Chat tab';
   return a(
-    '.overdub-pane-toggle.control',
+    '.overdub-toggle.control',
     {
-      class: { active: open },
+      class: { active: b.enabled },
       props: { title, 'aria-label': title, 'aria-pressed': String(open) },
       on: {
         click: (ev) => {
           ev.preventDefault();
-          togglePane(open);
+          if (!b.enabled) toggleEnabled(); // turning on opens the pane
+          else togglePane(open);
         },
       },
     },
-    [i('.fa.fa-comments'), span('.overdub-toggle-label', ' Band')],
+    [i('.fa.fa-magic'), span('.overdub-toggle-label', ' Overdub')],
   );
 };
 
@@ -85,7 +67,7 @@ export default {
   name: 'overdub',
   start,
   stop,
-  header: (state) => [headerButton(state), paneButton(state)],
+  header: headerButton,
   /** Docked: the whole window in Grooves' side pane, Chat tab (loops screen only). */
   chatPane: (state) => {
     const b = band(state);
