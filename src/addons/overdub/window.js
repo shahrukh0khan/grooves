@@ -42,13 +42,16 @@ const keySelect = (b) => {
   return select(
     '.band-key',
     {
-      props: { title: 'Key for new layers', disabled: b.online === false },
+      props: {
+        title: 'Key for new layers. auto = detected from the loop the band plays along with',
+        disabled: b.online === false,
+      },
       on: { change: (ev) => setKey(ev.target.value) },
     },
     [
       option(
         { props: { value: 'auto', selected: value === 'auto' } },
-        `key: auto${b.keySource === 'auto' && b.key ? ` · ${b.key}` : ''}`,
+        `key: auto${b.keySource === 'auto' && b.key ? ` · detected ${b.key}` : ''}`,
       ),
       option({ props: { value: '', selected: value === '' } }, 'no key'),
       ...keys.map((k) => option({ props: { value: k, selected: value === k } }, k)),
