@@ -53,7 +53,7 @@ const keySelect = (b) => {
         { props: { value: 'auto', selected: value === 'auto' } },
         `key: auto${b.keySource === 'auto' && b.key ? ` · detected ${b.key}` : ''}`,
       ),
-      option({ props: { value: '', selected: value === '' } }, 'no key'),
+      option({ attrs: { value: '' }, props: { selected: value === '' } }, 'no key'),
       ...keys.map((k) => option({ props: { value: k, selected: value === k } }, k)),
     ],
   );
@@ -250,7 +250,7 @@ export default (state) => {
           on: { change: (ev) => setGenre(ev.target.value) },
         },
         [
-          option({ props: { value: '', selected: !b.style } }, 'no genre'),
+          option({ attrs: { value: '' }, props: { selected: !b.style } }, 'no genre'),
           ...b.genres.map((g) => option({ props: { value: g, selected: b.style === g } }, g)),
           // a custom style typed elsewhere (e.g. by the bandleader) still shows
           ...(b.style && !b.genres.includes(b.style)
