@@ -21,6 +21,7 @@ import {
 } from '../../app/state/loops';
 import { loopPlaybackDuration, slotSourceBpm } from '../../app/util/loop-tempo';
 import { beatsPerBar } from '../../app/util/transport-clock';
+import * as popout from './popout';
 
 const API = '';
 /** Layers we've placed in a slot at least once — if one later vanishes from the slots, the user cleared it. */
@@ -57,6 +58,7 @@ export const initialBand = () => ({
   style: '',
   keySource: 'auto', // auto = detected from your take, user = chosen, off = no key
   tweakAmount: 0.55, // keep ↔ change slider for slot tweaks (TWEAK_MIN..TWEAK_MAX)
+  view: 'docked', // docked column | max (fills the workspace) | popout (own window)
   enabled: false, // the header switch; see start() for the first-load default
   // what the backend can do: polish needs a Stability key, the bandleader a Claude key
   caps: { polish: false, chat: false },
@@ -543,12 +545,44 @@ const connect = () =>
       return false;
     });
 
+// ---------- window: docked / maximised / popped out ----------
+
+/** The popped-out window renders with this (set by the add-on entry, avoids an import cycle). */
+let popoutRender = null;
+export const setPopoutRenderer = (fn) => {
+  popoutRender = fn;
+};
+
+export const toggleMax = () => patchBand({ view: band().view === 'max' ? 'docked' : 'max' });
+
+/** Own window, always on top in Chrome. Must be called from a click. */
+export const popOut = async () => {
+  if (!state$Ref || !popoutRender) return;
+  const ok = await popout.open({
+    state$: state$Ref,
+    render: popoutRender,
+    title: 'Overdub · band',
+    onClose: () => patchBand({ view: 'docked' }), // closing the window docks it again
+  });
+  patchBand(
+    ok ? { view: 'popout' } : { status: 'The browser blocked the pop-out: allow pop-ups for this page.' },
+  );
+};
+
+export const dock = () => {
+  popout.close();
+  patchBand({ view: 'docked' });
+};
+
 /** Header switch. Off: no window, no ↻, auto band stops; AI layers stay in their slots as loops. */
 export const toggleEnabled = () => {
   const on = !band().enabled;
   saveEnabled(on);
-  if (!on) stopAuto();
-  patchBand({ enabled: on });
+  if (!on) {
+    stopAuto();
+    if (popout.isOpen()) popout.close();
+  }
+  patchBand({ enabled: on, ...(on ? {} : { view: 'docked' }) });
   if (on && !band().online) connect(); // backend may have come up since
 };
 
@@ -561,12 +595,14 @@ export const start = ({ state$ }) => {
       /* slot shape not ready */
     }
   });
+  if (band().view === 'popout' && !popout.isOpen()) patchBand({ view: 'docked' }); // after a hot reload
   const saved = savedEnabled();
   if (saved) patchBand({ enabled: saved === 'on' });
   connect().then((ok) => {
     if (!saved) patchBand({ enabled: ok }); // first visit: on when the backend answers
   });
   onStop = () => {
+    popout.close();
     clearTimeout(autoTimer);
     autoTimer = null;
     sub.unsubscribe();

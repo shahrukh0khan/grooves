@@ -106,3 +106,16 @@
   input[name='words'] { grid-column: 1 / -1; }
   .band-tweak-amount { display: flex; align-items: center; gap: 0.4em; min-width: 0; color: var(--app-text-muted); font-size: 0.85em;
     input[type='range'] { flex: 1 1 auto; min-width: 0; width: 100%; accent-color: #4cc9a6; padding: 0; border: 0; background: none; } } }
+
+// window modes
+.app-body { position: relative; }
+.overdub-side .band-winbtns { display: flex; gap: 0.3em; margin-left: 0.4em;
+  .band-winbtn { padding: 0.2em 0.45em; min-width: 0; } }
+// maximised: covers the workspace (which keeps its size underneath, so Grooves' fit is untouched)
+.overdub-side.max { position: absolute; inset: 0; z-index: 20; max-width: none; padding: 0.75rem;
+  background: var(--app-bg-page, var(--app-input-bg));
+  .band-panel { max-width: 56em; margin: 0 auto; font-size: 1em; }
+  .band-log { max-height: none; } }
+// popped out: the whole window
+.overdub-side.popout { flex: 1 1 auto; min-height: 0; height: 100vh; max-width: none; padding: 0.5rem;
+  .band-panel { min-height: 100%; } }

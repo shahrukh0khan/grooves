@@ -4,10 +4,13 @@
  * renders nothing but its header button, so Grooves looks as upstream.
  */
 import { a, div, i, span } from 'iblokz-snabbdom-helpers';
-import { initialBand, start, stop, toggleEnabled } from './service';
+import { initialBand, setPopoutRenderer, start, stop, toggleEnabled } from './service';
 import overdubWindow, { slotRegen } from './window';
 
 const band = (state) => ({ ...initialBand(), ...state.ui?.band });
+
+// the popped-out window shows the same window, full height
+setPopoutRenderer((state) => div('.overdub-side.popout', [overdubWindow(state)]));
 
 const headerButton = (state) => {
   const b = band(state);
@@ -37,8 +40,12 @@ export default {
   start,
   stop,
   header: headerButton,
-  /** Docked column to the right of the workspace. */
-  side: (state) => (band(state).enabled ? div('.overdub-side', [overdubWindow(state)]) : null),
+  /** Docked column right of the workspace, or maximised over it. */
+  side: (state) => {
+    const b = band(state);
+    if (!b.enabled || b.view === 'popout') return null; // popped out: Grooves gets its full width
+    return div('.overdub-side', { class: { max: b.view === 'max' } }, [overdubWindow(state)]);
+  },
   /** ↻ under each AI slot. */
   slotExtra: (state, index) => (band(state).enabled ? slotRegen(state, index) : null),
 };

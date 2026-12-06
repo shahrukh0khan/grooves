@@ -20,7 +20,10 @@ import {
   regenerateSlot,
   removeSlotLayer,
   setGenre,
+  dock,
+  popOut,
   setKey,
+  toggleMax,
   setTweakAmount,
   toggleAuto,
   tweakSlot,
@@ -229,6 +232,7 @@ export default (state) => {
       h2('Band'),
       span('.band-sub', 'Stable Audio 3 · plays along with your loop'),
       span('.band-dot', { class: { on: b.online === true, off: b.online === false } }),
+      windowButtons(b),
     ]),
     div('.band-status', b.status),
     div('.band-autorow', [
@@ -319,6 +323,27 @@ export default (state) => {
     ...missingKeys(b),
   ]);
 };
+
+const winButton = (title, icon, onClick) =>
+  button(
+    '.band-winbtn',
+    { props: { type: 'button', title, 'aria-label': title }, on: { click: onClick } },
+    [i(`.fa.${icon}`)],
+  );
+
+/** Maximise / pop out, or (in the popped-out window) back into Grooves. */
+const windowButtons = (b) =>
+  div(
+    '.band-winbtns',
+    b.view === 'popout'
+      ? [winButton('Back into Grooves', 'fa-sign-in', dock)]
+      : [
+          b.view === 'max'
+            ? winButton('Restore', 'fa-compress', toggleMax)
+            : winButton('Maximise', 'fa-expand', toggleMax),
+          winButton('Pop out into its own window (stays on top)', 'fa-external-link', popOut),
+        ],
+  );
 
 /** What the backend's keys leave out, in one quiet line (nothing when all is there). */
 const missingKeys = (b) => {
