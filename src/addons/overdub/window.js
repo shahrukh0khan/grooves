@@ -30,7 +30,7 @@ import {
   TWEAK_MIN,
   varySlot,
 } from './service';
-import { getLoopSlot, slotHasContent } from '../../app/state/loops';
+import { getLoopSlot } from '../../app/state/loops';
 
 const NOTES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
 const KEYS = NOTES.flatMap((n) => [`${n} major`, `${n} minor`]);
@@ -87,18 +87,7 @@ export const slotRegen = (state, idx) => {
 const slotTools = (state, b) => {
   const idx = state.ui?.loops?.selectedSlot;
   const slot = idx != null ? getLoopSlot(state, idx) : null;
-  if (!isOverdubSlot(slot)) {
-    if (slotHasContent(slot)) {
-      return div(
-        '.band-hint',
-        'This is your own take: re-record it to change it. Select an AI slot to tweak it.',
-      );
-    }
-    return div(
-      '.band-hint',
-      `Select an AI slot to regenerate${b.caps.polish ? ', polish' : ''} or redo single bars.`,
-    );
-  }
+  if (!isOverdubSlot(slot)) return null; // only an AI slot gets slot buttons
   const bars = b.bars || 4;
   return div('.band-slot', [
     div('.band-slot-target', [

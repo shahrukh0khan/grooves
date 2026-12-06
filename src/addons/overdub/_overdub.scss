@@ -48,12 +48,13 @@
   .band-bar { min-width: 2.2em; }
   .band-add { display: grid; grid-template-columns: 1fr auto; gap: 0.4em;
     input { grid-column: 1 / -1; } }
-  .band-chat { display: flex; flex-direction: column; gap: 0.4em; border-top: 1px solid var(--app-btn-secondary-border); padding-top: 0.6em; }
+  // the prompt box sits at the bottom of the window; the replies fill the space above it
+  .band-chat { flex: 1 1 auto; min-height: 6em; display: flex; flex-direction: column; gap: 0.4em; border-top: 1px solid var(--app-btn-secondary-border); padding-top: 0.6em; }
   .band-log { display: flex; flex-direction: column; gap: 0.4em; max-height: 40vh; overflow-y: auto; }
   .band-msg { padding: 0.45em 0.7em; border-radius: 0.5em; max-width: 92%; background: var(--app-input-bg);
     &.user { align-self: flex-end; background: color-mix(in srgb, var(--app-btn-primary-bg) 25%, var(--app-input-bg)); } }
   .band-acts { margin-top: 0.3em; font: 0.85em 'Fira Code', monospace; color: var(--app-text-muted); white-space: pre-wrap; }
-  .band-chatform { display: flex; gap: 0.4em; input { flex: 1; } }
+  .band-chatform { display: flex; gap: 0.4em; margin-top: auto; input { flex: 1; } }
 }
 
 @keyframes band-spin { to { transform: rotate(360deg); } }
