@@ -32,7 +32,7 @@ pnpm install && pnpm start:local    # http://localhost:37852
 
 - **Overdub** in the header opens the Overdub window in the side pane's **Chat** tab (turning the add-on on first); click again to hide it. The power button in the window's title bar switches the add-on off.
 - **Prompt box** (bottom of the window): "funky drums and a slap bass in D minor", "build a band", "a jazzy piano". Generated layers land in free loop slots, and the strip grows with Grooves' own add slot (up to 8). Nothing needs to be recorded first.
-- **Select an AI slot** to change it: type to it ("more plucked", "redo bar 2", "-3 dB", "polish"), or use its buttons (take, vary, polish, redo bar, remove) and the keep↔change slider. ↻ under each AI slot is a new take.
+- **Select any slot** to change it: type to it ("more plucked", "make it a cello", "redo bar 2", "-3 dB", "polish"), or use its buttons (take, vary, polish, redo bar) and the keep↔change slider. Your own recordings and library loops work too: edits replace the slot in place, and **↺ original** brings your loop back (Overdub never deletes it). ↻ under each AI slot is a new take.
 - **▶ auto mode** adds instruments one at a time, two loops apart. Turned on early, it starts when any slot has a loop.
 - **Maximise** covers the workspace; **pop out** opens an always-on-top window (Document Picture-in-Picture in Chrome).
 

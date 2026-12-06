@@ -17,6 +17,8 @@ import {
   punchSlot,
   regenerateSlot,
   removeSlotLayer,
+  restoreSlot,
+  slotLabel,
   setGenre,
   dock,
   popOut,
@@ -30,7 +32,7 @@ import {
   TWEAK_MIN,
   varySlot,
 } from './service';
-import { getLoopSlot } from '../../app/state/loops';
+import { getLoopSlot, slotHasContent } from '../../app/state/loops';
 
 const NOTES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
 const KEYS = NOTES.flatMap((n) => [`${n} major`, `${n} minor`]);
@@ -84,17 +86,39 @@ export const slotRegen = (state, idx) => {
   );
 };
 
-const slotTools = (state, b) => {
+/** The selected slot, if it has audio: AI-made, or yours (recorded / library), editable too. */
+const selectedSlot = (state) => {
   const idx = state.ui?.loops?.selectedSlot;
   const slot = idx != null ? getLoopSlot(state, idx) : null;
-  if (!isOverdubSlot(slot)) return null; // only an AI slot gets slot buttons
+  if (!slot || !slotHasContent(slot)) return null;
+  const ai = isOverdubSlot(slot);
+  const imported = ai && !!slot.overdubImported;
+  const name = ai
+    ? String(slot.sample ?? '').split(' · ')[0] || slotLabel(slot, idx)
+    : slotLabel(slot, idx);
+  return { idx, slot, ai, imported, yours: !ai || imported, name };
+};
+
+const slotTools = (state, b) => {
+  const sel = selectedSlot(state);
+  if (!sel) return null;
+  const { idx, slot, imported, yours } = sel;
   const bars = b.bars || 4;
   return div('.band-slot', [
-    div('.band-slot-target', [span('.band-slot-name', slot.sample), tweakAmount(b)]),
+    div('.band-slot-target', [
+      span('.band-slot-name', yours ? `${sel.name} · your loop` : slot.sample),
+      tweakAmount(b),
+    ]),
     div('.band-slot-tools', [
       button(
         {
-          props: { type: 'button', title: 'New take (small, ~1s)', disabled: b.busy },
+          props: {
+            type: 'button',
+            title: yours
+              ? 'New take: re-voice your loop (same notes and rhythm, new sound)'
+              : 'New take (small, ~1s)',
+            disabled: b.busy,
+          },
           on: { click: () => regenerateSlot(idx, 'small') },
         },
         [i('.fa.fa-refresh'), ' take'],
@@ -133,13 +157,28 @@ const slotTools = (state, b) => {
           String(n + 1),
         ),
       ),
-      button(
-        {
-          props: { type: 'button', title: 'Remove this layer', disabled: b.busy },
-          on: { click: () => removeSlotLayer(idx) },
-        },
-        [i('.fa.fa-trash')],
-      ),
+      // your loop is never deleted from here: once edited, it can go back to the original
+      ...(imported
+        ? [
+            button(
+              {
+                props: { type: 'button', title: 'Back to your original loop', disabled: b.busy },
+                on: { click: () => restoreSlot(idx) },
+              },
+              '↺ original',
+            ),
+          ]
+        : yours
+          ? []
+          : [
+              button(
+                {
+                  props: { type: 'button', title: 'Remove this layer', disabled: b.busy },
+                  on: { click: () => removeSlotLayer(idx) },
+                },
+                [i('.fa.fa-trash')],
+              ),
+            ]),
     ]),
   ]);
 };
@@ -268,10 +307,10 @@ const missingKeys = (b) => {
 
 /** The one prompt box: new layers, or (with an AI slot selected) changes to that slot. */
 const promptBox = (state, b) => {
-  const idx = state.ui?.loops?.selectedSlot;
-  const slot = idx != null ? getLoopSlot(state, idx) : null;
-  const ours = isOverdubSlot(slot);
-  const name = ours ? slot.sample.split(' · ')[0] : null;
+  const sel = selectedSlot(state);
+  const ours = !!sel;
+  const idx = sel?.idx;
+  const name = sel?.name;
   return div('.band-chat', [
     div(
       '.band-log',
@@ -303,12 +342,14 @@ const promptBox = (state, b) => {
           props: {
             name: 'msg',
             placeholder: ours
-              ? `${name}: "more plucked", "redo bar 2", "-3 dB", "polish"`
+              ? sel.yours
+                ? `${name}: "make it a cello", "more staccato", "redo bar 2", "polish"`
+                : `${name}: "more plucked", "redo bar 2", "-3 dB", "polish"`
               : '"funky drums and a slap bass in D minor"',
             autocomplete: 'off',
             title: ours
               ? `Goes to ${name}. Deselect the slot to add new layers.`
-              : 'Name instruments, a genre or a key. Select an AI slot to change it instead.',
+              : 'Name instruments, a genre or a key. Select a slot to change it instead.',
           },
         }),
         button({ props: { type: 'submit', disabled: b.busy || b.online === false } }, 'Go'),

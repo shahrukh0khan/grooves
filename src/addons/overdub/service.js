@@ -201,7 +201,12 @@ const syncLayers = async (st) => {
   const s0 = getState();
   for (let i = 0; i < loopsSlotCount(s0); i++) {
     const sl = getLoopSlot(s0, i);
-    if (isOurs(sl) && !ids.has(sl.overdubId)) dispatch(clearSlot(i));
+    if (isOurs(sl) && !ids.has(sl.overdubId)) {
+      // your own loop is never cleared by the band: the slot keeps its audio, unmanaged
+      if (sl.overdubImported)
+        dispatch((st) => patchLoopSlot(st, i, { overdubId: null, overdubImported: false }));
+      else dispatch(clearSlot(i));
+    }
   }
 
   for (const layer of ai) {
@@ -240,6 +245,7 @@ const syncLayers = async (st) => {
         let out = patchLoopSlot(next, target, {
           overdubId: layer.id,
           overdubVersion: layer.version,
+          overdubImported: !!layer.imported,
         });
         // join in on the beat if the loops are running (empty slots assign as idle)
         if (
@@ -256,6 +262,8 @@ const syncLayers = async (st) => {
       const i = findSlotFor(cur, layer.id);
       if (i == null) return cur;
       const sl = getLoopSlot(cur, i);
+      // your own loop keeps your fader until a level is asked for
+      if (layer.imported && !layer.gain_db && !layer.muted && !sl.params?.muted) return cur;
       const params = { ...sl.params, volume: dbToVolume(layer.gain_db), muted: !!layer.muted };
       if (params.volume === sl.params?.volume && params.muted === sl.params?.muted) return cur;
       return patchLoopSlot(cur, i, { params });
@@ -359,12 +367,12 @@ export const addInstrument = (instrument, description, tier = 'small') =>
  * words, and runs it. A selected AI slot is sent along so "more plucked" means that slot. */
 export const sendPrompt = (text, slotIndex) => {
   if (band().busy) return null;
-  const selected = slotIndex != null ? layerIdForSlot(slotIndex) : null;
   patchBand({ chat: [...band().chat, { role: 'user', text }] });
   const said = band().chat.length;
   return run('working on it', async () => {
     const sent = await sendSource();
     if (sent) await syncLayers(sent);
+    const selected = slotIndex != null ? await ensureLayer(slotIndex) : null;
     const res = await post('/api/prompt', {
       text,
       selected,
@@ -409,23 +417,63 @@ const layerIdForSlot = (slotIndex) => {
   return isOurs(slot) ? slot.overdubId : null;
 };
 
-export const regenerateSlot = (slotIndex, tier = 'small') => {
-  const id = layerIdForSlot(slotIndex);
-  if (id) run('regenerating', () => post(`/api/layers/${id}/regenerate`, { tier }));
+/** A slot's name for the backend: its library sample, else "slot N". */
+export const slotLabel = (slot, idx) =>
+  (slot?.sample && String(slot.sample).split('/').pop()) || `slot ${idx + 1}`;
+
+/** The backend layer behind a slot. AI slots have one; any other slot with audio (your
+ * recording, a library loop) is imported once and stays in place, so edits land back in
+ * the same slot. The backend keeps the original, so it can always be restored. */
+const ensureLayer = async (idx) => {
+  const s = getState();
+  const slot = getLoopSlot(s, idx);
+  if (isOurs(slot)) return slot.overdubId;
+  if (!slotHasContent(slot)) return null;
+  const audio = await renderSlot(slot);
+  const form = new FormData();
+  form.append('file', encodeWav(audio), 'slot.wav');
+  form.append('name', slotLabel(slot, idx));
+  form.append('bpm', String(slotSourceBpm(slot)));
+  form.append('beats_per_bar', String(beatsPerBar(s.transport)));
+  const { layer } = await call('/api/layers/import', { method: 'POST', body: form });
+  const cur = getLoopSlot(getState(), idx);
+  placed.add(layer.id);
+  placedBuffers.set(layer.id, samples.get(cur.bufferKeys[0]));
+  dispatch((st) =>
+    patchLoopSlot(st, idx, {
+      overdubId: layer.id,
+      overdubVersion: layer.version,
+      overdubImported: true,
+    }),
+  );
+  return layer.id;
 };
+
+/** Run a slot action on any slot with audio (importing it first if it isn't an AI slot). */
+const onSlot = (slotIndex, label, fn) =>
+  run(label, async () => {
+    const id = await ensureLayer(slotIndex);
+    return id ? fn(id) : null;
+  });
+
+/** An imported slot back to the loop it was before any edit. */
+export const restoreSlot = (slotIndex) => {
+  const id = layerIdForSlot(slotIndex);
+  if (id) run('restoring the original', () => post(`/api/layers/${id}/restore`, {}));
+};
+
+export const regenerateSlot = (slotIndex, tier = 'small') =>
+  onSlot(slotIndex, 'new take', (id) => post(`/api/layers/${id}/regenerate`, { tier }));
 
 /** Polish = the large model re-renders this layer's own take. At 0.4 it kept the notes
  * (0.99) and only changed the sound in the 6 Dec test; a fresh large take would write a
  * new part. It doesn't fix wrong notes: tweak or ↻ first, polish last. */
 export const POLISH_STRENGTH = 0.4;
 
-export const polishSlot = (slotIndex) => {
-  const id = layerIdForSlot(slotIndex);
-  if (id)
-    run('polishing on the large model', () =>
-      post(`/api/layers/${id}/regenerate`, { tier: 'large', variation: POLISH_STRENGTH }),
-    );
-};
+export const polishSlot = (slotIndex) =>
+  onSlot(slotIndex, 'polishing on the large model', (id) =>
+    post(`/api/layers/${id}/regenerate`, { tier: 'large', variation: POLISH_STRENGTH }),
+  );
 
 /** Keep ↔ change range for slot tweaks. Listening tests (6 Dec): <= 0.45 barely changes,
  * 0.5-0.55 keeps the notes and changes the playing, 0.6+ is often a new part. */
@@ -440,11 +488,10 @@ export const setTweakAmount = (amount) =>
  * held the take back in testing). The words steer this take only; the layer keeps its
  * description so a later fresh take is still the same instrument. */
 export const tweakSlot = (slotIndex, words) => {
-  const id = layerIdForSlot(slotIndex);
   const text = (words ?? '').trim().slice(0, 300);
-  if (!id || !text) return;
+  if (!text) return;
   const amount = band().tweakAmount ?? TWEAK_DEFAULT;
-  run(`tweaking: ${text}`, () =>
+  onSlot(slotIndex, `tweaking: ${text}`, (id) =>
     post(`/api/layers/${id}/regenerate`, {
       description: text,
       variation: amount,
@@ -454,24 +501,19 @@ export const tweakSlot = (slotIndex, words) => {
   );
 };
 
-export const varySlot = (slotIndex) => {
-  const id = layerIdForSlot(slotIndex);
-  if (id)
-    run('making a variation', () =>
-      post(`/api/layers/${id}/regenerate`, { variation: 0.3, tier: 'small' }),
-    );
-};
+export const varySlot = (slotIndex) =>
+  onSlot(slotIndex, 'making a variation', (id) =>
+    post(`/api/layers/${id}/regenerate`, { variation: 0.3, tier: 'small' }),
+  );
 
-export const punchSlot = (slotIndex, bar) => {
-  const id = layerIdForSlot(slotIndex);
-  if (id)
-    run(`redoing bar ${bar}`, () =>
-      post(`/api/layers/${id}/punch`, { bar_from: bar, tier: 'small' }),
-    );
-};
+export const punchSlot = (slotIndex, bar) =>
+  onSlot(slotIndex, `redoing bar ${bar}`, (id) =>
+    post(`/api/layers/${id}/punch`, { bar_from: bar, tier: 'small' }),
+  );
 
 export const removeSlotLayer = (slotIndex) => {
   const id = layerIdForSlot(slotIndex);
+  if (getLoopSlot(getState(), slotIndex)?.overdubImported) return restoreSlot(slotIndex); // never delete your loop
   if (id) run('removing', () => call(`/api/layers/${id}`, { method: 'DELETE' }));
 };
 
