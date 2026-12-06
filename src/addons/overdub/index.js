@@ -6,6 +6,7 @@
 import { a, div, i, span } from 'iblokz-snabbdom-helpers';
 import { initialBand, setPopoutRenderer, start, stop, toggleEnabled } from './service';
 import overdubWindow, { slotRegen } from './window';
+import { isLoopsWorkspace } from '../../app/state/ui';
 
 const band = (state) => ({ ...initialBand(), ...state.ui?.band });
 
@@ -44,6 +45,7 @@ export default {
   side: (state) => {
     const b = band(state);
     if (!b.enabled || b.view === 'popout') return null; // popped out: Grooves gets its full width
+    if (!isLoopsWorkspace(state)) return null; // docked or maximised only beside the loops
     return div('.overdub-side', { class: { max: b.view === 'max' } }, [overdubWindow(state)]);
   },
   /** ↻ under each AI slot. */
