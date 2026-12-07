@@ -300,7 +300,7 @@ const missingKeys = (b) => {
   if (b.online !== true) return [];
   const gone = [
     ...(b.caps.polish ? [] : ['polish needs STABILITY_API_KEY']),
-    ...(b.caps.chat ? [] : ['no Claude key, so prompts are read by code (simple requests)']),
+    ...(b.caps.chat ? [] : ['no language model key, so prompts are read by code (simple requests)']),
   ];
   return gone.length
     ? [div('.band-hint.band-missing', `Off: ${gone.join('; ')} (in the backend's .env).`)]

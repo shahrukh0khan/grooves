@@ -389,7 +389,7 @@ export const sendPrompt = (text, slotIndex) => {
       : res.checks?.find((c) => !c.includes('→')) ||
         'Nothing to do: try naming an instrument or a slot.';
     const acts = [
-      `read by ${res.by === 'claude' ? 'Claude' : 'code'} in ${res.plan_seconds}s · ${res.plan?.intent}`,
+      `planned${res.by === 'claude' ? '' : ' by code'} in ${res.plan_seconds}s · ${res.plan?.intent}`,
       ...(res.checks ?? [])
         .filter((c) => c.includes('→') || c.startsWith('added missing'))
         .map((c) => `checked: ${c}`),
