@@ -35,6 +35,7 @@ pnpm install && pnpm start:local    # http://localhost:37852
 - **Select any slot** to change it: type to it ("more plucked", "make it a cello", "redo bar 2", "-3 dB", "polish"), or use its buttons (take, vary, polish, redo bar) and the keep↔change slider. Your own recordings and library loops work too: edits replace the slot in place, and **↺ original** brings your loop back (Overdub never deletes it). ↻ under each AI slot is a new take.
 - **▶ auto mode** adds instruments one at a time, two loops apart. Turned on early, it starts when any slot has a loop.
 - **Maximise** covers the workspace; **pop out** opens an always-on-top window (Document Picture-in-Picture in Chrome).
+- **On a phone** in portrait, Overdub opens maximised (the docked pane would shrink the whole Loops screen). If the backend stops, the window says so and reconnects every 3 s.
 
 **How it plugs in.** The add-on lives in [`src/addons/overdub/`](src/addons/overdub/). Grooves calls a few hooks from [`src/app/addons.js`](src/app/addons.js); with no add-on, each returns nothing.
 
