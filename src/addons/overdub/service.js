@@ -372,12 +372,18 @@ export const sendPrompt = (text, slotIndex) => {
   return run('working on it', async () => {
     const sent = await sendSource();
     if (sent) await syncLayers(sent);
+    const wasOurs = slotIndex != null && isOurs(getLoopSlot(getState(), slotIndex));
     const selected = slotIndex != null ? await ensureLayer(slotIndex) : null;
     const res = await post('/api/prompt', {
       text,
       selected,
       tweak_amount: band().tweakAmount ?? TWEAK_DEFAULT,
     });
+    // imported just for this prompt but left untouched ("add drums" with your loop selected):
+    // let it go again, so the band doesn't hold a second copy of your loop
+    const mine = !wasOurs && res.session?.layers?.find((l) => l.id === selected);
+    if (mine && mine.version === 1 && !mine.gain_db && !mine.muted)
+      res.session = await call(`/api/layers/${selected}`, { method: 'DELETE' });
     const reply = res.actions?.length
       ? res.actions.join(' · ')
       : res.checks?.find((c) => !c.includes('→')) ||
